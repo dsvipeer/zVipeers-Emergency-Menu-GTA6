@@ -1,0 +1,124 @@
+<div align="center">
+
+# zVipeer's Emergency Menu
+
+**Every police, sheriff, fire, ambulance and rescue vehicle of GTA VI, sorted by department and labelled.**
+
+![A Belville Police Buffalo from the menu](images/cover.jpg)
+
+</div>
+
+291 setups of 50 vehicles for 42 services. Pick a department, pick a vehicle, press Enter. It arrives with that department's livery, lettering, light bar and equipment.
+
+<div align="center">
+
+![Spawning a Vice City Police Stanier and a Vice Beach Police Bison](images/preview.gif)
+
+[Full preview video](https://github.com/dsvipeer/zVipeers-Emergency-Menu-GTA6/releases/download/v1.0/preview.mp4) (one minute, no sound)
+
+![The menu](images/department.png)
+
+</div>
+
+## What it does
+
+- **By department:** police, sheriff, state and federal, fire, ambulance, coast and parks, military, private security
+- **By vehicle:** the same list the other way round
+- **Unmarked cars** in the colours the game gives them
+- **Favourites** and the last 20 you spawned
+- **Earlier vehicles:** keep them, replace the last one, or remove them all, with a limit you choose
+- **The vehicle you sit in:** replace it on the spot with you inside, or leave it there
+- **Where:** in front, beside, behind or on the nearest road, with extra distance and direction. Boats go to water, helicopters can start in the air
+- **How:** get in, keep your speed, engine, emergency lights, siren sound, clean, full tank, yours, no key needed, invincible, tyres that cannot burst
+- **My vehicle:** repair, wash, put upright, fill up, lights, siren sound, engine, invincible, unlock, remove the tracker, bring the last one, delete one or all
+- **Emergency lights:** police vehicles flash with their light bar or hidden lights. Vehicles the game gives no such lights flash their head and tail lights; most helicopters, the police bicycle, the jet ski and the box trailer have nothing that can flash.
+
+## You need
+
+- GTA VI, build 1794606036. On another build the mod stays off.
+- [ScriptHook VI](https://github.com/modpapi/scripthook-vi) (`shvi_core.dll`), interface 1.10 or newer
+- A launcher that loads DLL mods from a `mods` folder
+
+Single player only.
+
+## Install
+
+1. Close the game.
+2. Copy `EmergencyMenu.dll` into the same `mods` folder as `shvi_core.dll`.
+3. Start the game. Once you can walk around, press **Pause**.
+
+No Pause key on your keyboard? Close the game, open `EmergencyMenu.ini` next to the DLL (make it if it is not there) and write `menu_key = ` with the Windows number of another key, for example `menu_key = 145` for Scroll Lock. You can also change it in the menu, on the Menu page.
+
+## Keys
+
+| Key | What it does |
+|---|---|
+| **Pause** | Opens and closes the menu |
+| **Up / Down** | Move |
+| **Left / Right** | Change a value or colour, or jump to the next heading |
+| **Enter** | Spawn, open or switch |
+| **Space** | Add to favourites or take off |
+| **Backspace** | Back |
+| **Tab** | Mouse on or off |
+
+## Departments
+
+| Kind | Service | Vehicles | Setups |
+|---|---|---|---|
+| Police | Vice City Police | 9 | 40 |
+| Police | Vice Beach Police | 10 | 11 |
+| Police | Vice-Dale Police | 16 | 30 |
+| Police | Capri Police | 9 | 9 |
+| Police | Hamlet Police | 3 | 5 |
+| Police | Belville Police | 5 | 5 |
+| Police | Key Lento Police | 3 | 9 |
+| Police | Port Gellhorn Police | 4 | 7 |
+| Police | Watson Bay Police | 4 | 5 |
+| Police | Waning Sands Police | 1 | 1 |
+| Police | Ambrosia Police | 6 | 7 |
+| Police | Unmarked police | 16 | 24 |
+| Sheriff | Kelly County Sheriff | 11 | 17 |
+| Sheriff | Leonard County Sheriff | 14 | 18 |
+| Sheriff | Lummox County Sheriff | 11 | 20 |
+| Sheriff | Mariana County Sheriff | 11 | 15 |
+| State and federal | Leonida Highway Patrol | 4 | 4 |
+| State and federal | N.O.O.S.E. | 14 | 14 |
+| State and federal | Liquor, Tobacco and Firearms | 1 | 1 |
+| State and federal | Bureau of Supervision | 1 | 1 |
+| State and federal | Department of Corrections | 2 | 2 |
+| Fire | Kelly County Fire | 1 | 1 |
+| Fire | Leonard County Fire | 1 | 1 |
+| Fire | Lummox County Fire | 1 | 1 |
+| Fire | Mariana County Fire | 1 | 1 |
+| Fire | Vice-Dale Fire Rescue | 2 | 2 |
+| Fire | Vice City Airport | 2 | 2 |
+| Ambulance | Vice City Ambulance | 1 | 1 |
+| Ambulance | Vice-Dale Ambulance | 1 | 1 |
+| Ambulance | Fast Pass EMS | 1 | 1 |
+| Ambulance | Brooks Healthcare | 1 | 1 |
+| Ambulance | Adams-Olson Medical Center | 1 | 1 |
+| Coast, parks and wildlife | National Coast Guard | 7 | 8 |
+| Coast, parks and wildlife | Vice Dale Ocean Rescue | 3 | 4 |
+| Coast, parks and wildlife | National Park Rangers | 3 | 3 |
+| Coast, parks and wildlife | Wildlife Conservation | 2 | 3 |
+| Coast, parks and wildlife | Marshland Animal Park | 2 | 2 |
+| Military | U.S. Army | 6 | 7 |
+| Military | Military Police | 1 | 1 |
+| Military | U.S. Air Force | 2 | 2 |
+| Private security | Gruppe 6 | 1 | 1 |
+| Private security | Bravo Security | 2 | 2 |
+
+A few setups carry lettering that is in the game files but that the game never shows. They are marked "unused by the game".
+
+## Problems
+
+- **Nothing opens:** look in `EmergencyMenu.log` next to the DLL. It says what is missing.
+- **"Some parts did not fit":** shown for some vehicles, most of all the Vice City Granger. They can look complete all the same; it is not known yet whether the game leaves those parts off or only does not list them. If something is visibly missing, please open an issue with that log and a picture.
+
+## Build it yourself
+
+Visual Studio 2022 Build Tools with C++, then run `build.cmd`. It makes `out\EmergencyMenu.dll` and the tests in `out`.
+
+## Licence and credits
+
+GPL-3.0-or-later, see [LICENSE](LICENSE). It builds on ScriptHook VI / Chiev VI, WorldSmith Trainer VI, Kerosene and ViceHook: [LICENSES.md](LICENSES.md).

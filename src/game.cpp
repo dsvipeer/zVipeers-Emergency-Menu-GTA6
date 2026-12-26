@@ -394,9 +394,15 @@ std::vector<Fit> wanted(const Look& l, int paint, bool whole = false) {
     auto put = [&](const Fit& f) { for (auto& x : w) if (x.slot == f.slot) { x = f; return; } w.push_back(f); };
     if (l.base >= 0 && (whole || !l.build)) for (int i = 0; i < Bases[l.base].count; i++) put(Fits[Bases[l.base].first + i]);
     for (int i = 0; i < l.count; i++) put(Fits[l.first + i]);
-    if (paint >= 0 && paint < l.paints) put({0x45080836u, Paints[l.paint + paint].part, 0});
+    // A paint is fitted as its layers. Fitted as one part, the game leaves every slot alone that has something in it already, so
+    // a finished black car stayed black (seen in the game).
+    if (paint >= 0 && paint < l.paints) for (auto& y : kLayers) if (y.paint == Paints[l.paint + paint].part) put({y.slot, y.part, 1});
     return w;
 }
+// The police rear bumper of five pickups and their truck bed name the same two models; fitted afterwards that bumper does not
+// show. So the rear bumper the game made stays, and one that shares nothing goes on only when there is none.
+constexpr u32 NO_BUMPER = 0xA695E79Fu;
+bool leaveIt(const Fit& f, u32 cur) { return f.single == 3 && cur && cur != NO_BUMPER; }
 // Fits what is missing; returns how many single parts are not as they should be (-1: the list cannot be read).
 int fit(Ref v, const std::vector<Fit>& w, bool presets, const char* when) {
     std::vector<std::pair<u32, u32>> on;
@@ -405,6 +411,7 @@ int fit(Ref v, const std::vector<Fit>& w, bool presets, const char* when) {
     for (auto& f : w) {
         u32 cur = 0;
         for (auto& o : on) if (o.first == f.slot) cur = o.second;
+        if (leaveIt(f, cur)) continue;
         if (!f.part) { if (cur) off.push_back(cur); }
         else if (cur != f.part && (f.single || presets)) put.push_back(f.part);
     }
@@ -421,6 +428,7 @@ int fit(Ref v, const std::vector<Fit>& w, bool presets, const char* when) {
     if (r < 0) Say("The game refused the department's parts. See EmergencyMenu.log");
     return n < 0 ? -1 : int(off.size() + put.size());
 }
+u32 partIn(Ref v, u32 slot) { std::vector<std::pair<u32, u32>> on; readParts(v, &on); for (auto& o : on) if (o.first == slot) return o.second; return 0; }
 int wrong(Ref v, const std::vector<Fit>& w, std::string* list, int* seen = nullptr) {
     std::vector<std::pair<u32, u32>> on;
     if (readParts(v, &on) < 0) return -1;
@@ -429,6 +437,7 @@ int wrong(Ref v, const std::vector<Fit>& w, std::string* list, int* seen = nullp
         if (!f.single) continue;
         u32 cur = 0;
         for (auto& o : on) if (o.first == f.slot) cur = o.second;
+        if (leaveIt(f, cur)) continue;
         if (cur != f.part && PartsHas({v.lo, v.hi}, f.part)) continue;  // on it, only not among what that call tells
         if (cur != f.part) { bad++; if (seen && f.single > 1) ++*seen; char b[48]; sprintf_s(b, " %08X=%08X(has %08X)", f.slot, f.part, cur); if (list->size() < 380) *list += b; }
     }
@@ -569,6 +578,7 @@ void stepDark() {
     int unknown = 0; dark.at = now;
     if (dark.step % 2) { if (PartsOk()) PartsApply({dark.v.lo, dark.v.hi}, nullptr, 0, &dark.prog, 1, &unknown); else N("_0xF8D9720AB9633C40", {E2(dark.v), dark.prog}); dark.step++; return; }
     const std::string p = patterns(dark.v);
+    if (p == "none" && dark.step >= 6 && dark.prog == 0x870403EAu) { Log("the Highway Patrol's own light program finds nothing; the general one goes on"); dark.prog = 0x5603AC09u; dark.step = 0; }
     if (p != "none" || dark.step >= 6) {
         Log("light program looked at again: patterns %s after %d tries", p.c_str(), dark.step / 2);
         if (p != "none" && dark.step && lightsOn(dark.v)) lights(dark.v, true, Opt.sound != 0);
@@ -577,12 +587,31 @@ void stepDark() {
     if (PartsOk()) PartsApply({dark.v.lo, dark.v.hi}, &dark.prog, 1, nullptr, 0, &unknown); else N("_0xBAF45734DD937C4E", {E2(dark.v), dark.prog});
     dark.step++;
 }
+// The colour a body really has, next to the one its paint stands for. A body that came out far darker is painted once more,
+// this time as a plain colour (ScriptHook VI does that).
+struct Tint { Ref v{}; u64 at = 0; int step = 0; } tint;
+void stepTint() {
+    if (!valid(tint.v) || now < tint.at) return;
+    if (!exists(tint.v)) { tint = Tint{}; return; }
+    for (auto& d : dropping) if (same(d.v, tint.v)) { tint = Tint{}; return; }
+    const u32 part = partIn(tint.v, 0xFDB508CBu); u32 want = 0; bool known = false;
+    for (auto& b : kBody) if (b.part == part) { want = b.rgb; known = true; }
+    const Out o = N("VI_VEHICLE_GET_PAINT", {E2(tint.v), 0}); const long long is = o.ok ? (long long)o.s[0] : -1;
+    auto bright = [](u32 c) { return int((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) / 3; };
+    const bool dark_ = known && is >= 0 && bright(want) >= 128 && bright(u32(is)) * 3 < bright(want);
+    Log("body colour: paint %08X stands for %06X, the vehicle has %06llX%s", part, want, is, dark_ ? "; painted again" : "");
+    if (dark_) N("VI_VEHICLE_SET_PAINT", {E2(tint.v), 0, u64(want)});
+    if (++tint.step >= 3 || is < 0) tint = Tint{}; else tint.at = now + 2000;
+}
 void finish(int bad, int seen, const std::string& list) {
     if (Opt.engine && !(job.seat && !job.seated)) engine(job.v, true);
-    if (Opt.lights) lights(job.v, true, Opt.sound != 0);
+    std::vector<std::pair<u32, u32>> on; const bool quiet = readParts(job.v, &on) > 0 && !partIn(job.v, PROGRAM);  // no emergency lights on it: no siren either
+    if (Opt.lights && !quiet) lights(job.v, true, Opt.sound != 0);
+    tint = {job.v, now, 0};
     const std::string n = nameOf(job.look);
     const std::string pat = patterns(job.v);
     Log("emergency light patterns on it: %s; body %08X", pat.c_str(), bodyOf(job.v, Looks[job.look].base >= 0 ? Bases[Looks[job.look].base] : Base{}));
+    { u32 want = 0; for (auto& f : wanted(Looks[job.look], job.paint, job.whole)) if (f.slot == 0xFDB508CBu) want = f.part; Log("body colour on it: %08X, wanted %08X", partIn(job.v, 0xFDB508CBu), want); }
     if (pat == "none") for (auto& f : wanted(Looks[job.look], job.paint, job.whole)) if (f.slot == PROGRAM && f.part) dark = {job.v, f.part, now, 0};
     if (bad < 0) Log("done; the parts could not be read back");
     else if (bad) Log("done, %d parts are not as wanted:%s", bad, list.c_str());
@@ -741,7 +770,7 @@ void tick(void*) {
     static u64 lastLook = 0, lastOwn = 0;
     std::vector<Req> todo;
     { std::lock_guard<std::mutex> l(lock_); todo.swap(asks); }
-    const bool work = !todo.empty() || job.st != IDLE || !dropping.empty() || !queue.empty() || leaveAt || valid(hop.to) || !nokey.empty() || valid(dark.v);
+    const bool work = !todo.empty() || job.st != IDLE || !dropping.empty() || !queue.empty() || leaveAt || valid(hop.to) || !nokey.empty() || valid(dark.v) || valid(tint.v);
     if (!work && now - lastLook < (UiOpen() ? 200u : 1000u)) return;
     lastLook = now;
     me = Me{};
@@ -770,7 +799,7 @@ void tick(void*) {
         }
         stepHop(); stepDrop();
         if (job.st == IDLE && !queue.empty() && !leaveAt && !valid(hop.to) && now - lastMade > 1500) { const Want w = queue.front(); queue.erase(queue.begin()); startJob(w); }
-        stepJob(); stepDark();
+        stepJob(); stepDark(); stepTint();
         for (size_t i = 0; i < nokey.size();) {
             NoKey& k = nokey[i];
             if (now < k.at) { i++; continue; }
@@ -827,7 +856,7 @@ DWORD WINAPI start(void*) {
         const shvi_api* a = get ? get(1) : nullptr;
         if (a && SHVI_API_HAS(a, native_exists) && a->native_exists && a->game_build && a->game_build() && a->native_exists(shvi::sdk::EngineHash("PLAYER_PED_ID"))) {
             const int rc = load(a);
-            Log("zVipeer's Emergency Menu 1.0.3, build of " __DATE__ " " __TIME__ ": %d setups of %d departments, %d vehicles; start code %d", LookCount, DeptCount, VehCount, rc);
+            Log("zVipeer's Emergency Menu 1.0.4, build of " __DATE__ " " __TIME__ ": %d setups of %d departments, %d vehicles; start code %d", LookCount, DeptCount, VehCount, rc);
             if (rc != SHVI_OK) return 1;
             if (HANDLE t = CreateThread(nullptr, 0, findParts, nullptr, 0, nullptr)) CloseHandle(t);
             HideKeys(); UiThread();

@@ -8,7 +8,7 @@
 
 </div>
 
-290 setups of 50 vehicles for 42 services. Pick a department, pick a vehicle, press Enter. It arrives with that department's livery, lettering, light bar and equipment.
+293 setups of 50 vehicles for 43 services. Pick a department, pick a vehicle, press Enter. It arrives with that department's livery, lettering, light bar and equipment.
 
 <div align="center">
 
@@ -79,7 +79,7 @@ No Pause key on your keyboard? Close the game, open `EmergencyMenu.ini` next to 
 
 | Kind | Service | Vehicles | Setups |
 |---|---|---|---|
-| Police | Vice City Police | 9 | 40 |
+| Police | Vice City Police | 8 | 39 |
 | Police | Vice Beach Police | 10 | 11 |
 | Police | Vice-Dale Police | 16 | 30 |
 | Police | Capri Police | 9 | 9 |
@@ -96,10 +96,11 @@ No Pause key on your keyboard? Close the game, open `EmergencyMenu.ini` next to 
 | Sheriff | Lummox County Sheriff | 11 | 20 |
 | Sheriff | Mariana County Sheriff | 11 | 15 |
 | State and federal | Leonida Highway Patrol | 4 | 4 |
-| State and federal | N.O.O.S.E. | 14 | 14 |
+| State and federal | N.O.O.S.E. | 14 | 15 |
 | State and federal | Liquor, Tobacco and Firearms | 1 | 1 |
 | State and federal | Bureau of Supervision | 1 | 1 |
 | State and federal | Department of Corrections | 2 | 2 |
+| State and federal | Vice City Courthouse | 1 | 1 |
 | Fire | Kelly County Fire | 1 | 1 |
 | Fire | Leonard County Fire | 1 | 1 |
 | Fire | Lummox County Fire | 1 | 1 |
@@ -116,8 +117,8 @@ No Pause key on your keyboard? Close the game, open `EmergencyMenu.ini` next to 
 | Coast, parks and wildlife | National Park Rangers | 3 | 3 |
 | Coast, parks and wildlife | Wildlife Conservation | 2 | 3 |
 | Coast, parks and wildlife | Marshland Animal Park | 2 | 2 |
-| Military | U.S. Army | 6 | 7 |
-| Military | Military Police | 1 | 1 |
+| Military | U.S. Army | 6 | 8 |
+| Military | Military Police | 1 | 2 |
 | Military | U.S. Air Force | 2 | 2 |
 | Private security | Gruppe 6 | 1 | 1 |
 | Private security | Bravo Security | 1 | 1 |
@@ -138,8 +139,9 @@ A few setups carry lettering that is in the game files but that the game never s
   | `menu ready` | It runs: press **Pause** |
 
   Still stuck? Open an issue with `EmergencyMenu.log` and `shvi\shvi.log` from the game folder.
-- **Wrong colour, rims or windows:** update to the latest version first. If a vehicle still looks wrong, please open an issue with its name in the menu, a picture and `EmergencyMenu.log`.
-- **"Some parts did not fit":** shown for some vehicles, most of all the Vice City Granger. They can look complete all the same; it is not known yet whether the game leaves those parts off or only does not list them. If something is visibly missing, please open an issue with that log and a picture.
+- **Black instead of white (known issue):** some cars that should be white come out black, for example the Kelly County Bison 1800. There is no working fix for this right now.
+- **Other wrong colours, rims or windows:** update to the latest version first. If a vehicle still looks wrong, please open an issue with its name in the menu, a picture and `EmergencyMenu.log`.
+- **"Some parts did not fit":** shown for some vehicles, most of all the Granger. They can look complete all the same; it is not known yet whether the game leaves those parts off or only does not list them. If something is visibly missing, please open an issue with that log and a picture.
 
 ## Build it yourself
 

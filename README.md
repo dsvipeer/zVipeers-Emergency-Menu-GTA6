@@ -138,6 +138,7 @@ A few setups carry lettering that is in the game files but that the game never s
   | `menu ready` | It runs: press **Pause** |
 
   Still stuck? Open an issue with `EmergencyMenu.log` and `shvi\shvi.log` from the game folder.
+- **Wrong colour, rims or windows:** update to the latest version first. If a vehicle still looks wrong, please open an issue with its name in the menu, a picture and `EmergencyMenu.log`.
 - **"Some parts did not fit":** shown for some vehicles, most of all the Vice City Granger. They can look complete all the same; it is not known yet whether the game leaves those parts off or only does not list them. If something is visibly missing, please open an issue with that log and a picture.
 
 ## Build it yourself

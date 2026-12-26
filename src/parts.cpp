@@ -11,7 +11,7 @@
 
 namespace {
 constexpr u32 kAddHandler = 0x4A7E390;  // build 1794606036; game.cpp checks the build number first
-constexpr u32 kAddBody = 0x4ABE000, kRemoveBody = 0x4AA5360, kRemove = 0x3D1E200;
+constexpr u32 kAddBody = 0x4ABE000, kRemoveBody = 0x4AA5360, kRemove = 0x3D1E200, kCatalogue = 0xAB83EB8;
 
 struct Code {
     u8 *lock, *lockFn, *unlockFn, *lookup, *comp, *catalogue, *recordBase, *apply, *remove;
@@ -29,8 +29,9 @@ u8* find(u8* from, size_t n, const char* what, size_t len) {
 bool decode(u8* g, const char** why) {
     __try {
         u8* h = g + kAddHandler;
-        *why = "the add-a-part call is not as expected (another mod on it, or another game version)";
-        if (h[0] == 0xE9 || h[0] == 0xFF) return false;
+        // Another mod may have put its own jump at the start of any of these functions: the call then goes through that mod and
+        // on to the game. So their first bytes are never looked at, only what comes after.
+        *why = "the add-a-part call is not as expected (another game version)";
         u8* p = FIND(h, 0x30, "\x48\x8D\x3D");
         if (!p || p[7] != 0x48 || p[10] != 0xE8) return false;
         D.lock = rel(p, 7); D.lockFn = rel(p + 10, 5);
@@ -47,8 +48,8 @@ bool decode(u8* g, const char** why) {
         p = FIND(add, 0x50, "\x89\xF2\x48\x83\xC4"); if (!p || p[6] != 0x5E || p[7] != 0xE9) return false;
         u8* part = rel(p + 7, 5);
         *why = "the part list lookup has changed";
-        if (memcmp(part + 2, "\x48\x8B\x05", 3)) return false;
-        D.catalogue = rel(part + 2, 7);
+        D.catalogue = g + kCatalogue;
+        if (!memcmp(part + 2, "\x48\x8B\x05", 3) && rel(part + 2, 7) != D.catalogue) return false;
         p = FIND(part, 0x50, "\x4C\x8B\x15"); if (!p) return false;
         D.recordBase = rel(p, 7);
         if (!FIND(part, 0x40, "\x44\x8B\x40\x14") || !FIND(part, 0x40, "\x4C\x8B\x48\x18") || !FIND(part, 0x60, "\x39\x56\x20") || !FIND(part, 0xD0, "\x80\x78\x19\x01")) return false;
@@ -67,7 +68,7 @@ bool decode(u8* g, const char** why) {
         u8* rm = g + kRemoveBody;
         p = FIND(rm, 0x50, "\x89\xF2\x45\x31\xC0\x48\x83\xC4"); if (!p || p[9] != 0x5E || p[10] != 0xE9) return false;
         D.remove = rel(p + 10, 5);
-        if (D.remove != g + kRemove || memcmp(D.remove, "\x41\x57\x41\x56", 4)) return false;
+        if (D.remove != g + kRemove) return false;
         *why = "";
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) { *why = "reading the game's part functions failed"; return false; }
@@ -226,6 +227,13 @@ void TestRemove(u8* (*lookup)(Ref16*), void (*disown)(u8*), u8 (*remove)(u8*, u3
     removeOk_ = lookup != nullptr;
 }
 bool TestRemoveAt(u8* g) { return R.lock == g + 0xAAD44E0 && R.lockFn == g + 0x4B40 && R.unlockFn == g + 0x4D9DAB0 && R.lookup == g + 0xD35050 && R.disown == g + 0xB82DB0 && R.remove == g + 0x9EA7E0; }
+#endif
+
+#ifdef ES_TEST
+bool TestPartsAt(u8* g) {
+    return D.lock == g + 0xAAD44E0 && D.lockFn == g + 0x4B40 && D.unlockFn == g + 0x4D9DAB0 && D.lookup == g + 0xD35050 && D.comp == g + 0x4E68150 && D.catalogue == g + 0xAB83EB8 && D.recordBase == g + 0xAB83EC0
+        && D.apply == g + 0x3D1E560 && D.remove == g + 0x3D1E200 && D.objId == 0x9C && D.count == 0x304 && D.list == 0x308 && D.waitOn == 0x288 && D.waitOff == 0x290;
+}
 #endif
 
 #ifdef ES_TEST  // a small stand-in for the game's part list, vehicle and functions

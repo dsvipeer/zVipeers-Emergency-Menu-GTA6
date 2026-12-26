@@ -587,7 +587,8 @@ void finish(int bad, int seen, const std::string& list) {
     if (bad < 0) Log("done; the parts could not be read back");
     else if (bad) Log("done, %d parts are not as wanted:%s", bad, list.c_str());
     else Log("done, every part read back is right");
-    Say((seen > 0 ? "Ready, some parts did not fit: " : "Ready: ") + n);
+    if (!PartsOk()) Log("the vehicle's own parts could not be reached, so its colour, rims or windows may be wrong");
+    Say((!PartsOk() ? "Ready, but colours may be wrong (see EmergencyMenu.log): " : seen > 0 ? "Ready, some parts did not fit: " : "Ready: ") + n);
 }
 void stepJob() {
     if (job.st == IDLE) return;
@@ -826,7 +827,7 @@ DWORD WINAPI start(void*) {
         const shvi_api* a = get ? get(1) : nullptr;
         if (a && SHVI_API_HAS(a, native_exists) && a->native_exists && a->game_build && a->game_build() && a->native_exists(shvi::sdk::EngineHash("PLAYER_PED_ID"))) {
             const int rc = load(a);
-            Log("zVipeer's Emergency Menu 1.0.2, build of " __DATE__ " " __TIME__ ": %d setups of %d departments, %d vehicles; start code %d", LookCount, DeptCount, VehCount, rc);
+            Log("zVipeer's Emergency Menu 1.0.3, build of " __DATE__ " " __TIME__ ": %d setups of %d departments, %d vehicles; start code %d", LookCount, DeptCount, VehCount, rc);
             if (rc != SHVI_OK) return 1;
             if (HANDLE t = CreateThread(nullptr, 0, findParts, nullptr, 0, nullptr)) CloseHandle(t);
             HideKeys(); UiThread();

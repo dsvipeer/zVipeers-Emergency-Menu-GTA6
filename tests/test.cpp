@@ -4,7 +4,7 @@
 #include "../src/game.cpp"
 #include <map>
 #include <set>
-bool DrawInit(); bool TestParts(); void TestKey(int); void TestOpen(); std::string TestPage(); std::string TestRow(); int TestRows(); void TestPick(); bool TestPickDone(); bool TestDraw(HDC, int*, int*);
+bool DrawInit(); bool TestParts(); bool TestPartsAt(u8*); void TestKey(int); void TestOpen(); std::string TestPage(); std::string TestRow(); int TestRows(); void TestPick(); bool TestPickDone(); bool TestDraw(HDC, int*, int*);
 
 static int fails = 0, passes = 0;
 #define CHECK(x) do { if (x) passes++; else { fails++; printf("FAIL line %d: %s\n", __LINE__, #x); } } while (0)
@@ -207,6 +207,10 @@ int wmain(int argc, wchar_t** argv) {
             for (u32 at : {0x4A80530u, 0x4AB70F0u, 0x1D291E0u, 0xD35050u, 0xB82DB0u, 0x9EA7E0u}) poke(at, "\xFF\x25\x00\x00\x00\x00\x11\x22\x33\x44\x55\x66\x77\x00", 14);
             CHECK(memcmp(keep, (u8*)g + 0x9EA7E0, 14)); CHECK(RemoveDecode((u8*)g, &rw) && TestRemoveAt((u8*)g));
             poke(0x1D291E0 + 0x47, "\x90", 1); CHECK(!RemoveDecode((u8*)g, &rw) && strstr(rw, "owner check"));
+            for (u32 at : {0x4A7E390u, 0x4ABE000u, 0x3D1E490u, 0x3D1E560u, 0x4AA5360u, 0x3D1E200u, 0x4E68150u}) poke(at, "\xFF\x25\x00\x00\x00\x00\x11\x22\x33\x44\x55\x66\x77\x00", 14);
+            CHECK(PartsDecode((u8*)g, &why)); CHECK(TestPartsAt((u8*)g)); for (u32 at : {0x4A7E390u, 0x4ABE000u, 0x3D1E490u, 0x3D1E560u, 0x4AA5360u, 0x3D1E200u}) poke(at, "\xE9\x11\x22\x33\x44", 5);
+            CHECK(PartsDecode((u8*)g, &why)); CHECK(TestPartsAt((u8*)g));
+            { char was[3]; memcpy(was, (u8*)g + 0x3D1E560 + 0x20, 3); poke(0x3D1E560 + 0x20, "\x90\x90\x90", 3); CHECK(!PartsDecode((u8*)g, &why) && strstr(why, "own part list")); poke(0x3D1E560 + 0x20, was, 3); CHECK(PartsDecode((u8*)g, &why)); }
         } const char* w2 = ""; const u64 t0 = GetTickCount64(); CHECK(!PartsFind(&w2) && strstr(w2, "not loaded yet")); printf("finding it in memory: \"%s\" (right for a file that is not running), %llu ms\n", w2, GetTickCount64() - t0); printf("part functions in the real game file: %s %s\n", k ? "all found" : "NOT found:", why); }
 
     CHECK(TestParts());  // putting on, taking off, the marks and the lock, with a pretend part list

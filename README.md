@@ -36,16 +36,30 @@
 ## You need
 
 - GTA VI, build 1794606036. On another build the mod stays off.
-- [ScriptHook VI](https://github.com/modpapi/scripthook-vi) (`shvi_core.dll`), interface 1.10 or newer
 - A launcher that loads DLL mods from a `mods` folder
 
-Single player only.
+Everything else is in the download, ScriptHook VI (`shvi_core.dll`) included. Single player only.
 
 ## Install
 
-1. Close the game.
-2. Copy `EmergencyMenu.dll` into the same `mods` folder as `shvi_core.dll`.
-3. Start the game. Once you can walk around, press **Pause**.
+**[Download the latest version](https://github.com/dsvipeer/zVipeers-Emergency-Menu-GTA6/releases/latest)** and unzip it. Your **mods folder** is the one your launcher loads DLL mods from. Your **game folder** is the one with `game_scarlett_master.exe` in it.
+
+1. Close the game and the launcher.
+2. Copy the three files from `1 - MODS FOLDER` into your mods folder.
+3. In your mods folder, open `shvi-game-dir.txt` with Notepad, replace the line with the path of your game folder, for example `D:\Games\GTA VI\game`, and save.
+4. Copy the `shvi` folder from `2 - GAME FOLDER` into your game folder.
+5. Start the game and load your story save. Once you can walk around, press **Pause**.
+
+You should end up with this:
+
+```
+mods folder\EmergencyMenu.dll
+mods folder\shvi_core.dll
+mods folder\shvi-game-dir.txt
+game folder\shvi\natives\1794606036.json
+```
+
+**Already using Chiev VI?** Keep your own `shvi_core.dll` and `shvi-game-dir.txt`. Copy `EmergencyMenu.dll` and the `shvi` folder, and let Windows replace `1794606036.json`: the one Chiev VI installs lacks most of the calls this mod uses.
 
 No Pause key on your keyboard? Close the game, open `EmergencyMenu.ini` next to the DLL (make it if it is not there) and write `menu_key = ` with the Windows number of another key, for example `menu_key = 145` for Scroll Lock. You can also change it in the menu, on the Menu page.
 
@@ -112,7 +126,18 @@ A few setups carry lettering that is in the game files but that the game never s
 
 ## Problems
 
-- **Nothing opens:** look in `EmergencyMenu.log` next to the DLL. It says what is missing.
+- **Nothing opens:** wait a minute in the game, then look at the last lines of `EmergencyMenu.log` next to the DLL:
+
+  | The log says | What to do |
+  |---|---|
+  | There is no log | The launcher did not load the mod: wrong folder, or DLL mods are off in the launcher |
+  | `shvi_core.dll (ScriptHook VI) is not loaded` | Put `shvi_core.dll` in the same folder as `EmergencyMenu.dll` |
+  | `shvi_core.dll is loaded but has not started` | Correct the path in `shvi-game-dir.txt` |
+  | `The full table of game calls is missing` | Copy `1794606036.json` into `shvi\natives` in the game folder |
+  | `this game version is not known to the mod` | Your game is another build |
+  | `menu ready` | It runs: press **Pause** |
+
+  Still stuck? Open an issue with `EmergencyMenu.log` and `shvi\shvi.log` from the game folder.
 - **"Some parts did not fit":** shown for some vehicles, most of all the Vice City Granger. They can look complete all the same; it is not known yet whether the game leaves those parts off or only does not list them. If something is visibly missing, please open an issue with that log and a picture.
 
 ## Build it yourself
@@ -121,4 +146,4 @@ Visual Studio 2022 Build Tools with C++, then run `build.cmd`. It makes `out\Eme
 
 ## Licence and credits
 
-GPL-3.0-or-later, see [LICENSE](LICENSE). It builds on ScriptHook VI / Chiev VI, WorldSmith Trainer VI, Kerosene and ViceHook: [LICENSES.md](LICENSES.md).
+GPL-3.0-or-later, see [LICENSE](LICENSE). The download includes `shvi_core.dll` and its table of game calls by the authors of [Chiev VI](https://github.com/Lechefdev/chiev-vi) (Lechefdev and contributors) and ScriptHook VI (modpapi): [scripthook-vi](scripthook-vi/README.md). The mod builds on ScriptHook VI / Chiev VI, WorldSmith Trainer VI, Kerosene and ViceHook: [LICENSES.md](LICENSES.md).

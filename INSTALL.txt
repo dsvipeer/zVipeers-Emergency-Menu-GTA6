@@ -1,0 +1,103 @@
+zVipeer's Emergency Menu 1.0.2 - how to install
+==============================================
+
+Everything the mod needs is in this download, except the game (build 1794606036)
+and a launcher that loads DLL mods from a "mods" folder.
+Single player only.
+
+
+BEFORE YOU START
+----------------
+Close the game and the launcher. Find these two folders:
+
+  MODS FOLDER   the folder your launcher loads DLL mods from,
+                usually called "mods", next to the launcher's exe
+  GAME FOLDER   the folder with game_scarlett_master.exe in it
+
+
+INSTALL
+-------
+1. Unzip the whole download somewhere, for example on your desktop.
+
+2. Open "1 - MODS FOLDER" and copy the three files in it into your MODS FOLDER:
+
+     EmergencyMenu.dll
+     shvi_core.dll
+     shvi-game-dir.txt
+
+3. In your MODS FOLDER, open shvi-game-dir.txt with Notepad. Replace the line in
+   it with the path of your GAME FOLDER, and save. For example:
+
+     D:\Games\GTA VI\game
+
+   Only the folder, on the first line, without the name of the exe.
+
+4. Open "2 - GAME FOLDER" and copy the folder "shvi" in it into your GAME FOLDER.
+
+5. Check that you now have:
+
+     MODS FOLDER\EmergencyMenu.dll
+     MODS FOLDER\shvi_core.dll
+     MODS FOLDER\shvi-game-dir.txt
+     GAME FOLDER\shvi\natives\1794606036.json
+
+6. Start the game with your launcher and load your story save. Once you can walk
+   around, press PAUSE (Pause/Break) on the keyboard.
+
+
+ALREADY USING CHIEV VI?
+-----------------------
+Keep your own shvi_core.dll and shvi-game-dir.txt. Copy only EmergencyMenu.dll
+(step 2) and the "shvi" folder (step 4). When Windows asks, replace
+1794606036.json: the one Chiev VI installs is a short list that lacks most of
+the calls this mod uses. The new one has far more.
+
+
+UPDATING FROM 1.0 OR 1.0.1
+--------------------------
+Same steps. Replace EmergencyMenu.dll. Your settings and favourites stay.
+
+
+IT DOES NOT OPEN
+----------------
+Wait a minute in the game, then open EmergencyMenu.log in your MODS FOLDER with
+Notepad and look at the last lines:
+
+  no EmergencyMenu.log at all
+      The launcher did not load the mod. EmergencyMenu.dll is in the wrong
+      folder, or DLL mods are turned off in the launcher.
+
+  "shvi_core.dll (ScriptHook VI) is not loaded"
+      shvi_core.dll is not in the same folder as EmergencyMenu.dll (step 2).
+
+  "shvi_core.dll is loaded but has not started with the game"
+      The path in shvi-game-dir.txt is wrong (step 3).
+
+  "The full table of game calls is missing"
+      1794606036.json is missing or is the small one (step 4).
+
+  "this game version is not known to the mod"
+      Your game is another build. The mod works with build 1794606036 only.
+
+  "menu ready"
+      The mod runs. Press PAUSE. No Pause key? Close the game, open
+      EmergencyMenu.ini next to the DLL (make it if it is not there) and write
+      menu_key = 145   for Scroll Lock, or the Windows number of another key.
+
+Still stuck? Open an issue and attach EmergencyMenu.log (MODS FOLDER) and
+shvi.log (GAME FOLDER\shvi):
+https://github.com/dsvipeer/zVipeers-Emergency-Menu-GTA6/issues
+
+
+UNINSTALL
+---------
+Close the game and delete EmergencyMenu.dll, .ini and .log from the MODS FOLDER.
+Delete shvi_core.dll, shvi-game-dir.txt and GAME FOLDER\shvi only if no other
+mod of yours uses ScriptHook VI.
+
+
+CREDITS
+-------
+shvi_core.dll: Chiev VI by Lechefdev and contributors, built on ScriptHook VI by
+modpapi (GPL-3.0-or-later). 1794606036.json: ScriptHook VI (CC BY 4.0).
+Details in the "licences" folder.

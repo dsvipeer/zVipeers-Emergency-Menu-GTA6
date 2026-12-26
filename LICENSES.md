@@ -3,6 +3,7 @@
 zVipeer's Emergency Menu is free software under the GNU General Public License, version 3 or later (see LICENSE).
 
 - **ScriptHook VI / Chiev VI** (GPL-3.0-or-later): the files in `sdk/shvi`, and the order and waits used when a vehicle is made.
+- **Files by others that come with the download:** `shvi_core.dll`, unchanged from Chiev VI v0.7.6 by Lechefdev and the Chiev VI contributors, built on ScriptHook VI by modpapi (GPL-3.0-or-later; source: https://github.com/Lechefdev/chiev-vi/tree/v0.7.6), and `1794606036.json`, ScriptHook VI's table of game calls (CC BY 4.0; only its file name was changed).
 - **WorldSmith Trainer VI** (GPL-3.0-or-later): how to ask the game for the nearest road.
 - **Kerosene** by ACDevkit and the Kerosene contributors (MIT), https://github.com/ACDevkit/Kerosene: the way to make a vehicle with the game's own task.
 - **ViceHook** (MIT): the method for fitting any part to a vehicle (`src/parts.cpp`). Its notice:

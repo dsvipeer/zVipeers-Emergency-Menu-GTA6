@@ -794,6 +794,8 @@ void tick(void*) {
     status = s;
 }
 
+// What to do when ScriptHook VI runs but does not know the calls the mod uses.
+const char* const NoTable = "The full table of game calls is missing: put 1794606036.json from the download in the game folder, in shvi\\natives (Chiev VI's own file of that name is too small)";
 int load(const shvi_api* a) {
     A = a; shvi::api() = a;
     if (a->game_build() != 1794606036u) { Log("this game version (%u) is not known to the mod; it stays off", a->game_build()); return SHVI_E_UNSUPPORTED; }
@@ -802,7 +804,7 @@ int load(const shvi_api* a) {
     int missing = 0;
     for (const char* n : {"PLAYER_PED_ID", "DOES_ENTITY_EXIST", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_ENTITY_MODEL", "REQUEST_MODEL", "HAS_MODEL_LOADED", "GET_VEHICLE_PED_IS_USING", "TASK_WARP_PED_INTO_VEHICLE", "_APPLY_VEHICLE_PRESET_BY_HASH", "GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD", "GET_MODEL_DIMENSIONS", "FREEZE_ENTITY_POSITION", "DELETE_VEHICLE"})
         if (!has(n)) missing++;
-    if (missing) { Log("%d calls the mod cannot do without are missing; it stays off", missing); return SHVI_E_UNSUPPORTED; }
+    if (missing) { Log("%d calls the mod cannot do without are missing; it stays off. %s", missing, NoTable); return SHVI_E_UNSUPPORTED; }
     if (a->keyboard_register) a->keyboard_register([](uint32_t vk, int down, void*) { KeyMessage(int(vk), down != 0); }, nullptr);
     return a->tick_register(SHVI_THIS_MODULE, tick, nullptr);
 }
@@ -816,6 +818,7 @@ DWORD WINAPI findParts(void*) {  // on its own thread: going through the memory 
 }
 DWORD WINAPI start(void*) {
     LoadSettings();
+    const char *why = "", *said = "";
     using GetApi = const shvi_api* (*)(u32);
     for (int i = 0; i < 3000; i++) {  // five minutes at most
         HMODULE core = GetModuleHandleW(L"shvi_core.dll");
@@ -823,15 +826,19 @@ DWORD WINAPI start(void*) {
         const shvi_api* a = get ? get(1) : nullptr;
         if (a && SHVI_API_HAS(a, native_exists) && a->native_exists && a->game_build && a->game_build() && a->native_exists(shvi::sdk::EngineHash("PLAYER_PED_ID"))) {
             const int rc = load(a);
-            Log("zVipeer's Emergency Menu 1.0.1, build of " __DATE__ " " __TIME__ ": %d setups of %d departments, %d vehicles; start code %d", LookCount, DeptCount, VehCount, rc);
+            Log("zVipeer's Emergency Menu 1.0.2, build of " __DATE__ " " __TIME__ ": %d setups of %d departments, %d vehicles; start code %d", LookCount, DeptCount, VehCount, rc);
             if (rc != SHVI_OK) return 1;
             if (HANDLE t = CreateThread(nullptr, 0, findParts, nullptr, 0, nullptr)) CloseHandle(t);
             HideKeys(); UiThread();
             return 0;
         }
+        why = !core ? "shvi_core.dll (ScriptHook VI) is not loaded. It belongs in the same mods folder as EmergencyMenu.dll"
+            : !a || !a->game_build || !a->game_build() ? "shvi_core.dll is loaded but has not started with the game. Write the game folder in shvi-game-dir.txt next to it"
+            : NoTable;
+        if (i >= 600 && strcmp(why, said)) { said = why; Log("still waiting: %s", why); }  // after a minute, once for each reason
         Sleep(100);
     }
-    Log("shvi_core.dll (ScriptHook VI) was not found; the mod stays off");
+    Log("the mod stays off: %s", why);
     return 1;
 }
 }  // namespace

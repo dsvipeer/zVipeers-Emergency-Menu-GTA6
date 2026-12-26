@@ -19,8 +19,8 @@ typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t
 struct DeptDef { const char* group; const char* name; };
 enum VehKind { K_CAR, K_BIKE, K_BOAT, K_HELI, K_TRAILER };
 struct VehDef { u64 model; const char* key; const char* name; int kind; };
-struct Fit { u32 slot, part; int single; };          // part 0: the slot is emptied
-struct Base { int first, count; };
+struct Fit { u32 slot, part; int single; };          // part 0: the slot is emptied; single 1: can be read back, 2: and can be seen
+struct Base { int first, count; u32 body, other; };  // body, other: the two versions of the body, for a finished build whose vehicle has two
 struct PaintDef { u32 part, rgb; };
 struct Look { int dept, veh; const char* label; u32 build; int base, first, count, paint, paints; u32 livery; };
 extern const DeptDef* const Depts; extern const int DeptCount;

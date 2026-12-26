@@ -386,10 +386,13 @@ int readParts(Ref v, std::vector<std::pair<u32, u32>>* out) {
     for (int i = 0; i < n && i < 512; i++) out->push_back({b[2 * i], b[2 * i + 1]});
     return n;
 }
-std::vector<Fit> wanted(const Look& l, int paint) {  // the base set with the department's own parts over it
+constexpr u32 BODY = 0xD418625Eu, PROGRAM = 0x2964C66Au;
+// The base set with the department's own parts over it. A finished build has them already, so its list is only used when
+// the build itself was not put on (whole).
+std::vector<Fit> wanted(const Look& l, int paint, bool whole = false) {
     std::vector<Fit> w;
     auto put = [&](const Fit& f) { for (auto& x : w) if (x.slot == f.slot) { x = f; return; } w.push_back(f); };
-    if (l.base >= 0) for (int i = 0; i < Bases[l.base].count; i++) put(Fits[Bases[l.base].first + i]);
+    if (l.base >= 0 && (whole || !l.build)) for (int i = 0; i < Bases[l.base].count; i++) put(Fits[Bases[l.base].first + i]);
     for (int i = 0; i < l.count; i++) put(Fits[l.first + i]);
     if (paint >= 0 && paint < l.paints) put({0x45080836u, Paints[l.paint + paint].part, 0});
     return w;
@@ -418,7 +421,7 @@ int fit(Ref v, const std::vector<Fit>& w, bool presets, const char* when) {
     if (r < 0) Say("The game refused the department's parts. See EmergencyMenu.log");
     return n < 0 ? -1 : int(off.size() + put.size());
 }
-int wrong(Ref v, const std::vector<Fit>& w, std::string* list) {
+int wrong(Ref v, const std::vector<Fit>& w, std::string* list, int* seen = nullptr) {
     std::vector<std::pair<u32, u32>> on;
     if (readParts(v, &on) < 0) return -1;
     int bad = 0;
@@ -427,16 +430,25 @@ int wrong(Ref v, const std::vector<Fit>& w, std::string* list) {
         u32 cur = 0;
         for (auto& o : on) if (o.first == f.slot) cur = o.second;
         if (cur != f.part && PartsHas({v.lo, v.hi}, f.part)) continue;  // on it, only not among what that call tells
-        if (cur != f.part) { bad++; char b[48]; sprintf_s(b, " %08X=%08X(has %08X)", f.slot, f.part, cur); if (list->size() < 380) *list += b; }
+        if (cur != f.part) { bad++; if (seen && f.single > 1) ++*seen; char b[48]; sprintf_s(b, " %08X=%08X(has %08X)", f.slot, f.part, cur); if (list->size() < 380) *list += b; }
     }
     return bad;
+}
+
+// Which version of its body a vehicle has. Changing one for the other on a finished vehicle takes the body off it, as both
+// use the same model (seen on the Sovereign and one Riot: only wheels were left), so that part is never changed.
+u32 bodyOf(Ref v, const Base& b) {
+    std::vector<std::pair<u32, u32>> on; readParts(v, &on);
+    for (auto& o : on) if (o.first == BODY) return o.second;
+    for (u32 p : {b.body, b.other}) if (p && PartsHas({v.lo, v.hi}, p)) return p;
+    return 0;
 }
 
 // ======== making one ========
 enum Stage { IDLE, LOADING, START, TASK, SEARCH, BUILD, FITTING, CHECK, RECHECK };
 struct Job {
     Stage st = IDLE; int look = 0, paint = -1; u64 model = 0, since = 0, at = 0, asked = 0, task = 0, pin = 0;
-    Ref v{}, held{}, old{}; std::vector<Ref> before; bool replace = false, seat = false, takePlace = false; float speed = 0; Spot spot; V3 oldPos; float oldHead = 0, reach = 8; Size size;
+    Ref v{}, held{}, old{}; std::vector<Ref> before; bool whole = false, replace = false, seat = false, takePlace = false; float speed = 0; Spot spot; V3 oldPos; float oldHead = 0, reach = 8; Size size;
     u64 seatAt = 0, placeAt = 0; bool seated = false; u64 seatedAt = 0; Exit exit; Enter enter;
 } job;
 struct Want { int look, paint; };
@@ -502,7 +514,10 @@ void arrived(Ref v) {
     N("SET_MODEL_AS_NO_LONGER_NEEDED", {job.model});
     if (job.spot.air) N("FREEZE_ENTITY_POSITION", {E2(v), 1});
     else if (Opt.onGround && !job.spot.water) N("SET_VEHICLE_ON_GROUND_PROPERLY", {E2(v), 1, 0, 0});
-    if (l.build) N("_APPLY_VEHICLE_PRESET_BY_HASH", {E2(v), u64(l.build)});
+    const Base two = l.base >= 0 ? Bases[l.base] : Base{}; const u32 have = bodyOf(v, two);
+    job.whole = l.build && two.other && have == two.other;
+    if (l.build && !job.whole) N("_APPLY_VEHICLE_PRESET_BY_HASH", {E2(v), u64(l.build)});
+    Log("body as made: %08X%s", have, job.whole ? "; the other version, so the parts are put on one by one" : "");
     if (Opt.mine) { own(v); made.back().mine = true; }
     if (Opt.unlocked) { unlock(v); nokey.push_back({v, now + 1000, 0}); }
     if (Opt.god) god(v, true);
@@ -545,15 +560,34 @@ void stepPlace() {  // to where the old one stood, once that is gone
     if (Opt.onGround) N("SET_VEHICLE_ON_GROUND_PROPERLY", {E2(job.v), 1, 0, 0});
     if (job.speed > 3) N("SET_VEHICLE_FORWARD_SPEED", {E2(job.v), F(job.speed), 0});
 }
-void finish(int bad, const std::string& list) {
+// A light program can go on before the lamps' mounts are there, and then the game finds no pattern in it: put it on again.
+struct Dark { Ref v{}; u32 prog = 0; u64 at = 0; int step = 0; } dark;
+void stepDark() {
+    if (!valid(dark.v) || now - dark.at < 1500) return;
+    if (!exists(dark.v)) { dark = Dark{}; return; }
+    for (auto& d : dropping) if (same(d.v, dark.v)) { dark = Dark{}; return; }
+    int unknown = 0; dark.at = now;
+    if (dark.step % 2) { if (PartsOk()) PartsApply({dark.v.lo, dark.v.hi}, nullptr, 0, &dark.prog, 1, &unknown); else N("_0xF8D9720AB9633C40", {E2(dark.v), dark.prog}); dark.step++; return; }
+    const std::string p = patterns(dark.v);
+    if (p != "none" || dark.step >= 6) {
+        Log("light program looked at again: patterns %s after %d tries", p.c_str(), dark.step / 2);
+        if (p != "none" && dark.step && lightsOn(dark.v)) lights(dark.v, true, Opt.sound != 0);
+        dark = Dark{}; return;
+    }
+    if (PartsOk()) PartsApply({dark.v.lo, dark.v.hi}, &dark.prog, 1, nullptr, 0, &unknown); else N("_0xBAF45734DD937C4E", {E2(dark.v), dark.prog});
+    dark.step++;
+}
+void finish(int bad, int seen, const std::string& list) {
     if (Opt.engine && !(job.seat && !job.seated)) engine(job.v, true);
     if (Opt.lights) lights(job.v, true, Opt.sound != 0);
     const std::string n = nameOf(job.look);
-    Log("emergency light patterns on it: %s", patterns(job.v).c_str());
+    const std::string pat = patterns(job.v);
+    Log("emergency light patterns on it: %s; body %08X", pat.c_str(), bodyOf(job.v, Looks[job.look].base >= 0 ? Bases[Looks[job.look].base] : Base{}));
+    if (pat == "none") for (auto& f : wanted(Looks[job.look], job.paint, job.whole)) if (f.slot == PROGRAM && f.part) dark = {job.v, f.part, now, 0};
     if (bad < 0) Log("done; the parts could not be read back");
     else if (bad) Log("done, %d parts are not as wanted:%s", bad, list.c_str());
     else Log("done, every part read back is right");
-    Say((bad > 0 ? "Ready, some parts did not fit: " : "Ready: ") + n);
+    Say((seen > 0 ? "Ready, some parts did not fit: " : "Ready: ") + n);
 }
 void stepJob() {
     if (job.st == IDLE) return;
@@ -610,19 +644,19 @@ void stepJob() {
         if (t < (l.build ? 1200u : 900u)) return;
         // one thing at a time: first you are in, the old one is gone and this one stands in its place
         if (l.build && job.seat && t < 14000 && (!job.seated || job.placeAt || !dropping.empty() || now - job.seatedAt < 400)) return;
-        if (!wanted(l, job.paint).empty()) fit(job.v, wanted(l, job.paint), true, "department parts");
+        if (!wanted(l, job.paint, job.whole).empty()) fit(job.v, wanted(l, job.paint, job.whole), true, "department parts");
         job.st = FITTING; job.at = now;
         return;
     case FITTING: {
         if (t < 1300) return;
-        std::string s; const int bad = wrong(job.v, wanted(l, job.paint), &s);
-        if (bad > 0) { Log("%d parts missing after the first try:%s", bad, s.c_str()); fit(job.v, wanted(l, job.paint), false, "second try"); job.st = CHECK; job.at = now; return; }
-        finish(bad, s); job.st = RECHECK; job.at = now;
+        std::string s; int seen = 0; const int bad = wrong(job.v, wanted(l, job.paint, job.whole), &s, &seen);
+        if (bad > 0) { Log("%d parts missing after the first try:%s", bad, s.c_str()); fit(job.v, wanted(l, job.paint, job.whole), false, "second try"); job.st = CHECK; job.at = now; return; }
+        finish(bad, seen, s); job.st = RECHECK; job.at = now;
         return; }
     case CHECK: {
         if (t < 1300) return;
-        std::string s; const int bad = wrong(job.v, wanted(l, job.paint), &s);
-        finish(bad, s); job.st = RECHECK; job.at = now;
+        std::string s; int seen = 0; const int bad = wrong(job.v, wanted(l, job.paint, job.whole), &s, &seen);
+        finish(bad, seen, s); job.st = RECHECK; job.at = now;
         return; }
     case RECHECK:  // waits for the seat and the move
         if ((job.seat && !job.seated && t < 14000) || job.placeAt) return;
@@ -706,7 +740,7 @@ void tick(void*) {
     static u64 lastLook = 0, lastOwn = 0;
     std::vector<Req> todo;
     { std::lock_guard<std::mutex> l(lock_); todo.swap(asks); }
-    const bool work = !todo.empty() || job.st != IDLE || !dropping.empty() || !queue.empty() || leaveAt || valid(hop.to) || !nokey.empty();
+    const bool work = !todo.empty() || job.st != IDLE || !dropping.empty() || !queue.empty() || leaveAt || valid(hop.to) || !nokey.empty() || valid(dark.v);
     if (!work && now - lastLook < (UiOpen() ? 200u : 1000u)) return;
     lastLook = now;
     me = Me{};
@@ -735,7 +769,7 @@ void tick(void*) {
         }
         stepHop(); stepDrop();
         if (job.st == IDLE && !queue.empty() && !leaveAt && !valid(hop.to) && now - lastMade > 1500) { const Want w = queue.front(); queue.erase(queue.begin()); startJob(w); }
-        stepJob();
+        stepJob(); stepDark();
         for (size_t i = 0; i < nokey.size();) {
             NoKey& k = nokey[i];
             if (now < k.at) { i++; continue; }
@@ -789,7 +823,7 @@ DWORD WINAPI start(void*) {
         const shvi_api* a = get ? get(1) : nullptr;
         if (a && SHVI_API_HAS(a, native_exists) && a->native_exists && a->game_build && a->game_build() && a->native_exists(shvi::sdk::EngineHash("PLAYER_PED_ID"))) {
             const int rc = load(a);
-            Log("zVipeer's Emergency Menu 1.0, build of " __DATE__ " " __TIME__ ": %d setups of %d departments, %d vehicles; start code %d", LookCount, DeptCount, VehCount, rc);
+            Log("zVipeer's Emergency Menu 1.0.1, build of " __DATE__ " " __TIME__ ": %d setups of %d departments, %d vehicles; start code %d", LookCount, DeptCount, VehCount, rc);
             if (rc != SHVI_OK) return 1;
             if (HANDLE t = CreateThread(nullptr, 0, findParts, nullptr, 0, nullptr)) CloseHandle(t);
             HideKeys(); UiThread();

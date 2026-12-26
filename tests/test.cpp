@@ -16,6 +16,7 @@ static const u64 PED = 7; static std::map<u32, u32> partSlot; static u64 hashNow
 static bool scriptOwnsIt = false, neverGoes = false; static int removeLock = 0, removeCalls = 0; static u64 leftId = 0, leftFor = 0, soonest = 99999;
 static int direct = 0, tooSoon = 0, goingOut = 0, goingIn = 0, twice = 0; static u64 goingTo = 0; static bool refuseWarp = false; static u64 onFootFor = 99999; static bool warpWorks = true, leaveWorks = true;  // direct: put from one vehicle straight into another, which closed the real game
 static int deletes = 0, calls = 0; static bool deletedUnderMe = false, badArgs = false;
+static u32 bodyMade = 0; static int lateMounts = 0;  // the body version the game picks; how often a light program has to go on before it works
 static const char* kNames[] = {"PLAYER_PED_ID","DOES_ENTITY_EXIST","GET_ENTITY_COORDS","GET_ENTITY_HEADING","GET_ENTITY_MODEL","REQUEST_MODEL","HAS_MODEL_LOADED","GET_VEHICLE_PED_IS_USING","TASK_WARP_PED_INTO_VEHICLE","TASK_ENTER_VEHICLE","_APPLY_VEHICLE_PRESET_BY_HASH","GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD","GET_MODEL_DIMENSIONS","FREEZE_ENTITY_POSITION","DELETE_VEHICLE","DELETE_ENTITY","IS_ENTITY_DEAD","GET_WATER_HEIGHT","_0x079672557DDCDDD8","GET_VEHICLE_NODE_POSITION","SET_ENTITY_AS_MISSION_ENTITY","SET_MODEL_AS_NO_LONGER_NEEDED","SET_VEHICLE_ON_GROUND_PROPERLY","SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER","SET_VEHICLE_IS_STOLEN","SET_VEHICLE_INFLUENCES_WANTED_LEVEL","SET_VEHICLE_ALARM","SET_VEHICLE_DOORS_LOCKED","_0xE0EF4FFB6A7C23C7","_0xEF7185CF3B34C7C6","SET_ENTITY_INVINCIBLE","SET_VEHICLE_STRONG","SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED","SET_VEHICLE_HAS_MUTED_SIRENS","_0x1B9107B9A2DDFF65","_0xFC9D0AD97D30A03C","IS_VEHICLE_SIREN_ON","IS_VEHICLE_SIREN_AUDIO_ON","SET_VEHICLE_ENGINE_ON","VI_VEHICLE_ITEMS_READ","_0xBAF45734DD937C4E","_0xF8D9720AB9633C40","GET_ENTITY_SPEED","VI_PIN_OBJECT","SET_VEHICLE_DIRT_LEVEL","_0x27AF2B2CB362AC7B","SET_VEHICLE_FORWARD_SPEED","SET_ENTITY_COORDS_NO_OFFSET","SET_ENTITY_HEADING","SET_ENTITY_ROTATION","SET_VEHICLE_FIXED","SET_VEHICLE_TYRES_CAN_BURST","TASK_LEAVE_VEHICLE","_WARP_PED_OUT_OF_VEHICLE","IS_VEHICLE_SEAT_FREE","VI_VEHICLE_REMOVE_TRACKERS","VI_CHEAT_SPAWN_VEHICLE"};
 static float fl(u64 v) { float f; u32 u = u32(v); memcpy(&f, &u, 4); return f; }
 static void fOut(u64 p, float a, float b = 0, float c = 0) { float* o = (float*)p; o[0] = a; o[1] = b; o[2] = c; }
@@ -38,6 +39,7 @@ static u64* call_() {
     else if (is("GET_VEHICLE_PED_IS_USING")) { if (inVeh && W.count(inVeh)) { out_[0] = inVeh; out_[1] = 9; } }
     else if (is("TASK_WARP_PED_INTO_VEHICLE") || is("TASK_ENTER_VEHICLE")) { const bool walk = is("TASK_ENTER_VEHICLE"); if (args.size() != (walk ? 8u : 5u) || int(args[walk ? 5 : 4]) != -1) badArgs = true; if (!ent(2)) badArgs = true; else { if (inVeh) direct++; if (onFootFor < 350) tooSoon++; if (goingIn) twice++; if (!refuseSeat && (walk || !refuseWarp)) { goingTo = args[2]; goingIn = walk ? 60 : 3; } } }
     else if (is("_APPLY_VEHICLE_PRESET_BY_HASH")) { if (e) e->build = u32(args[2]); }
+    else if (is("_0xFC9D0AD97D30A03C")) out_[0] = e && e->parts.count(PROGRAM) && lateMounts <= 0;
     else if (is("GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD")) { const float x = fl(args[0]), z = wall && fabsf(x) > 0 && fl(args[0] >> 32) > 3 ? 12.f : sea ? 1.f : 10.f; if (fl(args[1]) < z) out_[0] = 0; else { fOut(args[2], z); out_[0] = 1; } }
     else if (is("GET_WATER_HEIGHT")) { const float x = fl(args[0]), y = fl(args[0] >> 32); if (sea || hypotf(x, y) > 60) { fOut(args[2], 12.f); out_[0] = 1; } }
     else if (is("GET_MODEL_DIMENSIONS")) { fOut(args[1], -1, -2.5f, -.7f); fOut(args[2], 1, 2.5f, .9f); }
@@ -55,7 +57,7 @@ static u64* call_() {
     else if (is("GET_ENTITY_SPEED")) out_[0] = fIn(e ? e->speed : 0); else if (is("SET_VEHICLE_FORWARD_SPEED")) { if (e) e->speed = fl(args[2]); }
     else if (is("VI_VEHICLE_ITEMS_READ")) { u32* o = (u32*)args[2]; int k = 0; if (e) for (auto& p : e->parts) { o[2 * k] = p.first; o[2 * k++ + 1] = p.second; } out_[0] = e ? k : u64(-1); }
     else if (is("_0xBAF45734DD937C4E")) { if (e) for (auto i = e->parts.begin(); i != e->parts.end();) i->second == u32(args[2]) ? i = e->parts.erase(i) : ++i; }
-    else if (is("_0xF8D9720AB9633C40")) { if (e && !refuseParts) { auto s = partSlot.find(u32(args[2])); if (s != partSlot.end()) e->parts[s->second] = s->first; else badArgs = true; } }
+    else if (is("_0xF8D9720AB9633C40")) { if (e && !refuseParts) { auto s = partSlot.find(u32(args[2])); if (s != partSlot.end()) { e->parts[s->second] = s->first; if (s->second == PROGRAM) lateMounts--; if (s->second == BODY) badArgs = true; } else badArgs = true; } }
     else if (is("VI_PIN_OBJECT")) out_[0] = u64(taskObj);
     else if (is("SET_ENTITY_COORDS_NO_OFFSET")) { if (e) { e->x = fl(args[2]); e->y = fl(args[2] >> 32); e->z = fl(args[3]); } } else if (is("SET_ENTITY_HEADING")) { if (e) e->h = fl(args[2]); }
     else if (is("VI_CHEAT_SPAWN_VEHICLE")) { if (cheatWorks) { Ent q; q.model = args[0]; q.x = -9; q.y = 9; q.z = 11; if (args[1] != 1) badArgs = true; W[nextId++] = q; } }
@@ -70,7 +72,7 @@ static int task_(u64, u64, const u64* c, u32 n, u64* t) {
     if (n != 13) { badArgs = true; return -1; }
     if (taskFails) return -5;
     { const Ent& m = W[inVeh ? inVeh : PED]; if (hypotf(fl(c[4]) - m.x, fl(c[4] >> 32) - m.y) > 250 || fabsf(fl(c[5]) - m.z) > 700 || taskEmpty) { memset(taskObj, 0, sizeof taskObj); taskObj[2] = 5 << 16; *t = 0x1234; return 0; } }  // far from you the real game makes nothing
-    Ent e; e.model = c[0]; e.x = fl(c[4]); e.y = fl(c[4] >> 32); e.z = fl(c[5]); e.h = fl(c[6]); { u32 junk = 1; for (auto& f : wanted(Looks[job.look], job.paint)) if (!f.part) e.parts[f.slot] = junk++; } const u64 id = nextId++; W[id] = e;
+    Ent e; e.model = c[0]; e.x = fl(c[4]); e.y = fl(c[4] >> 32); e.z = fl(c[5]); e.h = fl(c[6]); { u32 junk = 1; for (auto& f : wanted(Looks[job.look], job.paint)) if (!f.part) e.parts[f.slot] = junk++; } if (bodyMade) e.parts[BODY] = bodyMade; const u64 id = nextId++; W[id] = e;
     memset(taskObj, 0, sizeof taskObj); taskObj[2] = 5 << 16; if (!unreadable) { taskObj[5] = id; taskObj[6] = 9; } *t = 0x1234; return 0;
 }
 static int pin_(u64, u64* p) { *p = 55; return 0; } static int unpin_(u64) { return 0; } static int done_(u64, int32_t* d) { *d = 1; return 0; } static int owner_() { return ownerOk ? 0 : -3; }
@@ -87,7 +89,7 @@ static void pump(int ms) {
     const u64 step = 50;
     for (int i = 0; i < ms / int(step); i++) {
         auto older = [&](u64& t) { if (t > step) t -= step; };
-        older(job.since); older(job.at); older(job.asked); older(job.seatAt); older(job.placeAt); older(lastMade); older(leaveAt); older(leftAt); older(job.seatedAt); for (Exit* x : {&job.exit, &hop.exit, &leaveExit}) { older(x->asked); older(x->out); } for (Enter* x : {&job.enter, &hop.enter}) { older(x->first); older(x->next); } for (auto& d : dropping) { older(d.since); older(d.next); } for (auto& k : nokey) older(k.at);
+        older(job.since); older(job.at); older(job.asked); older(job.seatAt); older(job.placeAt); older(lastMade); older(leaveAt); older(dark.at); older(leftAt); older(job.seatedAt); for (Exit* x : {&job.exit, &hop.exit, &leaveExit}) { older(x->asked); older(x->out); } for (Enter* x : {&job.enter, &hop.enter}) { older(x->first); older(x->next); } for (auto& d : dropping) { older(d.since); older(d.next); } for (auto& k : nokey) older(k.at);
         const u64 was = inVeh; tick(nullptr); if (was && was != inVeh) { leftId = was; leftFor = 0; } else leftFor += step;
         if (goingOut && !--goingOut) { leftId = inVeh; leftFor = 0; inVeh = 0; }
         if (goingIn && !--goingIn && W.count(goingTo)) inVeh = goingTo;  // the game does it some frames later
@@ -95,7 +97,7 @@ static void pump(int ms) {
         frameEnd();
     }
 }
-static void reset() { W.clear(); inVeh = 0; goingOut = goingIn = 0; refuseWarp = false; onFootFor = 99999; warpWorks = leaveWorks = true; hop = Hop{}; dead = false; road = true; sea = wall = refuseSeat = refuseParts = taskFails = false; ownerOk = true; Ent p; p.z = 11; W[PED] = p; made.clear(); dropping.clear(); sitting = left = Ref{}; leftAt = 0; scriptOwnsIt = neverGoes = false; TestRemove(rLookup, rDisown, rRemove, [](void*) { removeLock++; }, [](void*) { removeLock--; }); gods.clear(); nokey.clear(); queue.clear(); job = Job{}; lastMade = 0; leaveAt = 0; Opt = Options{}; deletes = 0; deletedUnderMe = false; }
+static void reset() { dark = Dark{}; bodyMade = 0; lateMounts = 0; W.clear(); inVeh = 0; goingOut = goingIn = 0; refuseWarp = false; onFootFor = 99999; warpWorks = leaveWorks = true; hop = Hop{}; dead = false; road = true; sea = wall = refuseSeat = refuseParts = taskFails = false; ownerOk = true; Ent p; p.z = 11; W[PED] = p; made.clear(); dropping.clear(); sitting = left = Ref{}; leftAt = 0; scriptOwnsIt = neverGoes = false; TestRemove(rLookup, rDisown, rRemove, [](void*) { removeLock++; }, [](void*) { removeLock--; }); gods.clear(); nokey.clear(); queue.clear(); job = Job{}; lastMade = 0; leaveAt = 0; Opt = Options{}; deletes = 0; deletedUnderMe = false; }
 static u64 street(float x, float y) { Ent e; e.model = 0x999; e.x = x; e.y = y; e.z = 10.7f; const u64 id = nextId++; W[id] = e; return id; }
 static int cars() { return int(W.size()) - 1; }
 static int firstOf(int kind) { for (int i = 0; i < LookCount; i++) if (Vehs[Looks[i].veh].kind == kind) return i; return -1; }
@@ -131,6 +133,17 @@ int wmain(int argc, wchar_t** argv) {
         const int kind = Vehs[Looks[i].veh].kind; bool good = made.size() == 1 && made[0].look == i && job.st == IDLE; if (good) { Ent& e = W[made[0].v.lo]; std::string s; good = e.build == Looks[i].build && wrong(made[0].v, wanted(Looks[i], Looks[i].paints ? Looks[i].paints - 1 : -1), &s) == 0 && !e.frozen && e.own && e.dirt == 0 && e.fuel; good = good && (kind == K_TRAILER ? !inVeh : inVeh == made[0].v.lo && e.engine); }
         if (good) right++; else printf("setup %d (%s) is wrong\n", i, nameOf(i).c_str());
     }
+    // 2b. the vehicles whose body comes in two versions, both ways round: the body is never touched and everything else is right
+    { int two = 0, ok = 0; for (int i = 0; i < LookCount; i++) { const Look& l = Looks[i]; if (l.base < 0 || !Bases[l.base].other) continue; const Base& b = Bases[l.base]; CHECK(l.build && b.body && b.body != b.other); partSlot.clear(); for (auto& f : wanted(l, -1, true)) { CHECK(f.slot != BODY); if (f.part) partSlot[f.part] = f.slot; }
+        for (int way = 0; way < 2; way++) { two++; reset(); bodyMade = way ? b.other : b.body; Request(A_SPAWN, i); pump(12000); if (made.size() != 1) continue; Ent& e = W[made[0].v.lo]; std::string s; ok += e.parts[BODY] == bodyMade && e.build == (way ? 0 : l.build) && wrong(made[0].v, wanted(l, -1, way != 0), &s) == 0 && job.st == IDLE; } }
+      printf("two body versions: %d of %d right\n", ok, two); CHECK(two > 60 && ok == two);
+      for (int i = 0; i < LookCount; i++) for (auto& f : wanted(Looks[i], -1, true)) { if (f.part) partSlot[f.part] = f.slot; CHECK(f.slot != BODY); } }
+    for (int i = 0; i < LookCount; i++) { CHECK(strcmp(Vehs[Looks[i].veh].key, "riot") || strcmp(Depts[Looks[i].dept].name, "Bravo Security")); for (auto& f : wanted(Looks[i], -1)) if (!strcmp(Depts[Looks[i].dept].name, "Leonida Highway Patrol")) CHECK(f.part != 0x870403EAu); }
+    // 2c. a light program that finds nothing at first is put on again; one that never works is left on after a few tries
+    { int l = -1; for (int i = 0; i < LookCount; i++) if (!strcmp(Vehs[Looks[i].veh].key, "buffalo6") && !strcmp(Depts[Looks[i].dept].name, "Leonida Highway Patrol")) l = i; CHECK(l >= 0);
+      reset(); lateMounts = 3; Request(A_SPAWN, l); pump(20000); CHECK(made.size() == 1 && patterns(made[0].v) == "1234" && !valid(dark.v) && W[made[0].v.lo].parts[PROGRAM] == 0x5603AC09u);
+      reset(); lateMounts = 99; Request(A_SPAWN, l); pump(30000); CHECK(made.size() == 1 && !valid(dark.v) && W[made[0].v.lo].parts[PROGRAM] == 0x5603AC09u);
+      reset(); lateMounts = 99; Request(A_SPAWN, l); pump(6500); Request(A_DELETE_ALL); Request(A_DELETE_MINE); pump(20000); CHECK(!valid(dark.v)); }
     CHECK(right == LookCount); printf("each setup in the pretend game: %d of %d right\n", right, LookCount);
 
     // 3. the options

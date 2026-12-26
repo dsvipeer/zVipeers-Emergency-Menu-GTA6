@@ -8,7 +8,7 @@
 
 </div>
 
-291 setups of 50 vehicles for 42 services. Pick a department, pick a vehicle, press Enter. It arrives with that department's livery, lettering, light bar and equipment.
+290 setups of 50 vehicles for 42 services. Pick a department, pick a vehicle, press Enter. It arrives with that department's livery, lettering, light bar and equipment.
 
 <div align="center">
 
@@ -106,7 +106,7 @@ No Pause key on your keyboard? Close the game, open `EmergencyMenu.ini` next to 
 | Military | Military Police | 1 | 1 |
 | Military | U.S. Air Force | 2 | 2 |
 | Private security | Gruppe 6 | 1 | 1 |
-| Private security | Bravo Security | 2 | 2 |
+| Private security | Bravo Security | 1 | 1 |
 
 A few setups carry lettering that is in the game files but that the game never shows. They are marked "unused by the game".
 

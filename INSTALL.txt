@@ -1,5 +1,5 @@
-zVipeer's Emergency Menu 1.0.4 - how to install
-==============================================
+zVipeer's Emergency Menu 1.1 - how to install
+============================================
 
 Everything the mod needs is in this download, except the game (build 1794606036)
 and a launcher that loads DLL mods from a "mods" folder.

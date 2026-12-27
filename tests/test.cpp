@@ -91,7 +91,7 @@ static void pump(int ms) {
     const u64 step = 50;
     for (int i = 0; i < ms / int(step); i++) {
         auto older = [&](u64& t) { if (t > step) t -= step; };
-        older(job.since); older(job.at); older(job.asked); older(job.seatAt); older(job.placeAt); older(lastMade); older(leaveAt); older(dark.at); older(tint.at); older(leftAt); older(job.seatedAt); for (Exit* x : {&job.exit, &hop.exit, &leaveExit}) { older(x->asked); older(x->out); } for (Enter* x : {&job.enter, &hop.enter}) { older(x->first); older(x->next); } for (auto& d : dropping) { older(d.since); older(d.next); } for (auto& k : nokey) older(k.at);
+        older(job.since); older(job.at); older(job.asked); older(job.seatAt); older(job.placeAt); older(lastMade); older(leaveAt); older(dark.at); older(tint.at); older(gearJob.at); older(gearAt); older(leftAt); older(job.seatedAt); for (Exit* x : {&job.exit, &hop.exit, &leaveExit}) { older(x->asked); older(x->out); } for (Enter* x : {&job.enter, &hop.enter}) { older(x->first); older(x->next); } for (auto& d : dropping) { older(d.since); older(d.next); } for (auto& k : nokey) older(k.at);
         const u64 was = inVeh; tick(nullptr); if (was && was != inVeh) { leftId = was; leftFor = 0; } else leftFor += step;
         if (goingOut && !--goingOut) { leftId = inVeh; leftFor = 0; inVeh = 0; }
         if (goingIn && !--goingIn && W.count(goingTo)) inVeh = goingTo;  // the game does it some frames later
@@ -99,7 +99,7 @@ static void pump(int ms) {
         frameEnd();
     }
 }
-static void reset() { dark = Dark{}; tint = Tint{}; bodyMade = 0; rearMade = paintMade = 0; lateMounts = 0; W.clear(); inVeh = 0; goingOut = goingIn = 0; refuseWarp = false; onFootFor = 99999; warpWorks = leaveWorks = true; hop = Hop{}; dead = false; road = true; sea = wall = refuseSeat = refuseParts = taskFails = false; ownerOk = true; Ent p; p.z = 11; W[PED] = p; made.clear(); dropping.clear(); sitting = left = Ref{}; leftAt = 0; scriptOwnsIt = neverGoes = false; TestRemove(rLookup, rDisown, rRemove, [](void*) { removeLock++; }, [](void*) { removeLock--; }); gods.clear(); nokey.clear(); queue.clear(); job = Job{}; lastMade = 0; leaveAt = 0; Opt = Options{}; deletes = 0; deletedUnderMe = false; }
+static void reset() { gearJob = GearJob{}; for (int& w : gearWant) w = -1; gearSeen = gearFor = Ref{}; gearAt = 0; dark = Dark{}; tint = Tint{}; bodyMade = 0; rearMade = paintMade = 0; lateMounts = 0; W.clear(); inVeh = 0; goingOut = goingIn = 0; refuseWarp = false; onFootFor = 99999; warpWorks = leaveWorks = true; hop = Hop{}; dead = false; road = true; sea = wall = refuseSeat = refuseParts = taskFails = false; ownerOk = true; Ent p; p.z = 11; W[PED] = p; made.clear(); dropping.clear(); sitting = left = Ref{}; leftAt = 0; scriptOwnsIt = neverGoes = false; TestRemove(rLookup, rDisown, rRemove, [](void*) { removeLock++; }, [](void*) { removeLock--; }); gods.clear(); nokey.clear(); queue.clear(); job = Job{}; lastMade = 0; leaveAt = 0; Opt = Options{}; deletes = 0; deletedUnderMe = false; }
 static u64 street(float x, float y) { Ent e; e.model = 0x999; e.x = x; e.y = y; e.z = 10.7f; const u64 id = nextId++; W[id] = e; return id; }
 static int cars() { return int(W.size()) - 1; }
 static int firstOf(int kind) { for (int i = 0; i < LookCount; i++) if (Vehs[Looks[i].veh].kind == kind) return i; return -1; }
@@ -215,6 +215,23 @@ int wmain(int argc, wchar_t** argv) {
     Request(A_DELETE_LAST); pump(500); CHECK(cars() == 1); Request(A_DELETE_MINE); pump(3000); CHECK(cars() == 0 && !inVeh && !deletedUnderMe);
     reset(); Opt.getIn = 0; Opt.before = B_KEEP; Request(A_SPAWN, car); pump(9000); Request(A_SPAWN, car); pump(9000); W[made[1].v.lo].x = 300; Request(A_BRING_LAST); pump(300); CHECK(fabsf(W[made[1].v.lo].x) < 20); Request(A_IN_LAST); pump(300); CHECK(inVeh == made[1].v.lo); { const u64 s = street(5, 5), was = inVeh; W[was].x = 0; W[was].y = 0; Request(A_IN_NEAREST); pump(1500); CHECK(inVeh && inVeh != was); W.erase(s); Request(A_IN_LAST); pump(1500); CHECK(inVeh == made[1].v.lo); } TestRemove(nullptr, nullptr, nullptr, nullptr, nullptr); scriptOwnsIt = true; ownerOk = false; Request(A_DELETE_ALL); pump(500); CHECK(cars() == 2); ownerOk = true; pump(500); CHECK(cars() == 1);
     reset(); { const u64 s = street(5, 5); Request(A_IN_NEAREST); pump(300); CHECK(inVeh == s); }
+    // equipment: every choice of every body goes on, changes and comes off, one after another, and what has no place is refused
+    for (int g = 0; g < GEARS; g++) for (int k = 0; k < 3; k++) if (Gear[g].o[k].part) partSlot[Gear[g].o[k].part] = Gear[g].slot;
+    { std::set<u32> bodies; for (auto& f : kGearFits) { bodies.insert(f.body); CHECK(f.gear >= 0 && f.gear < GEARS && f.choice >= 0 && f.choice < 3 && Gear[f.gear].o[f.choice].part); }
+      int tried = 0; CHECK(bodies.size() == 12);
+      for (u32 b : bodies) {
+        reset(); inVeh = street(0, 0); const u64 id = inVeh; W[id].parts[BODY] = b; W[id].parts[0x12345678u] = 5; pump(3000);
+        for (auto& f : kGearFits) if (f.body == b) { Request(A_GEAR, f.gear, f.choice + 1); pump(4500); CHECK(W[id].parts[Gear[f.gear].slot] == Gear[f.gear].o[f.choice].part); CHECK(gearNow[f.gear] == f.choice + 1 && gearJob.gear < 0); tried++; }
+        for (int g = 0; g < GEARS; g++) { Request(A_GEAR, g, 0); } pump(12000); for (int g = 0; g < GEARS; g++) CHECK(!W[id].parts.count(Gear[g].slot) || !W[id].parts[Gear[g].slot]);
+        CHECK(W[id].parts[BODY] == b && W[id].parts[0x12345678u] == 5);
+      }
+      printf("equipment: %d choices on %d bodies\n", tried, int(bodies.size())); }
+    reset(); inVeh = street(0, 0); { const u64 id = inVeh; W[id].parts[BODY] = 0xF04D760Eu; pump(3000); Request(A_GEAR, 0, 1); Request(A_GEAR, 2, 2); pump(5000); CHECK(!W[id].parts.count(Gear[0].slot) && !W[id].parts.count(Gear[2].slot));  // no place for these on this body
+      W[id].parts[Gear[1].slot] = 0x777; Request(A_GEAR, 1, 1); pump(400); CHECK(!W[id].parts.count(Gear[1].slot)); pump(4000); CHECK(W[id].parts[Gear[1].slot] == Gear[1].o[0].part);  // a part of another kind there goes first
+      Request(A_GEAR, 9, 1); Request(A_GEAR, 1, 7); pump(500); refuseParts = true; Request(A_GEAR, 2, 1); pump(4500); CHECK(gearJob.gear < 0 && gearNow[2] == 0 && logText().find("wanted Type 1, on it now None") != std::string::npos); refuseParts = false;
+      Request(A_GEAR, 2, 1); pump(200); W.erase(id); inVeh = 0; pump(3000); CHECK(gearJob.gear < 0 && !halted); }  // the vehicle goes away in the middle of it
+    reset(); inVeh = street(0, 0); { const u64 a = inVeh; W[a].parts[BODY] = 0x86008E67u; pump(3000); Request(A_GEAR, 0, 1); Request(A_SPAWN, car); pump(15000); CHECK(job.st == IDLE && gearJob.gear < 0 && made.size() == 1 && inVeh == made[0].v.lo && !W[inVeh].parts.count(Gear[0].slot)); }  // a new vehicle at the same time
+    reset(); Request(A_GEAR, 0, 1); pump(1000); CHECK(gearWant[0] < 0);  // on foot
     CHECK(!direct); CHECK(!tooSoon); CHECK(!twice); CHECK(!badArgs); CHECK(!halted); CHECK(!deletedUnderMe); for (auto n : kNames) if (!asked.count(n)) printf("not used by any test: %s\n", n);
 
     // 5. settings file
@@ -245,6 +262,11 @@ int wmain(int argc, wchar_t** argv) {
     TestKey(VK_DOWN); CHECK(TestPage() == "Spawning"); TestKey(VK_RETURN); const int b0 = Opt.before; TestKey(VK_RIGHT); CHECK(Opt.before != b0); shot(L"7-spawning"); for (int i = 0; i < 9; i++) TestKey(VK_DOWN); shot(L"8-spawning-2"); TestKey(VK_BACK); TestKey(VK_DOWN); TestKey(VK_RETURN); shot(L"9-menu"); CHECK(TestRow() == "Key that opens this menu|Pause"); TestPick(); CHECK(TestRow() == "Key that opens this menu|Press a key"); CHECK(!TestPickDone()); KeyMessage(VK_SPACE, true); CHECK(!TestPickDone()); KeyMessage(VK_SCROLL, true); CHECK(TestPickDone() && Opt.key == VK_SCROLL); Opt.key = VK_PAUSE;
     int walked = 0; for (int d = 0; d < DeptCount; d++) { TestKey(VK_BACK); TestKey(VK_BACK); /* closes on the left list */ break; }
     TestOpen(); TestKey(VK_DOWN); CHECK(TestPage() == "Vehicles"); TestKey(VK_RETURN); for (int d = 0; d < DeptCount; d++) { TestKey(VK_DOWN); TestKey(VK_RETURN); if (TestPage() == Depts[d].name) walked++; { static int n = 10; bool c = false; for (int i = 0; i < LookCount; i++) c |= Looks[i].dept == d && Looks[i].paints > 2; if (c && n < 14) { for (int q = 0; q < 40 && TestRow().find("|") == TestRow().size() - 1; q++) TestKey(VK_DOWN); TestKey(VK_RIGHT); shot((std::to_wstring(n++) + L"-colours").c_str()); } } TestKey(VK_BACK); } CHECK(walked == DeptCount);
+    reset(); inVeh = street(0, 0); W[inVeh].parts[BODY] = 0x964A9DD9u; W[inVeh].parts[Gear[0].slot] = Gear[0].o[1].part; pump(3000); TestOpen(); for (int i = 0; i < 6; i++) TestKey(VK_BACK); TestOpen(); pump(1500); { gearAt = 0; const u64 t = GetTickCount64(); while (GetTickCount64() - t < 450) { Sleep(50); tick(nullptr); } }
+    { for (int i = 0; i < 12 && TestPage() != "My vehicle"; i++) TestKey(VK_DOWN); CHECK(TestPage() == "My vehicle"); TestKey(VK_RETURN); for (int i = 0; i < 30 && TestPage() != "Equipment"; i++) { if (TestRow().rfind("Equipment|", 0) == 0) TestKey(VK_RETURN); else TestKey(VK_DOWN); }
+      CHECK(TestPage() == "Equipment"); CHECK(TestRows() == 5 && TestRow() == "Plate readers|At the rear"); shot(L"9-equipment"); TestKey(VK_RIGHT); CHECK(!asks.empty() && asks.back().what == A_GEAR && asks.back().look == 0 && asks.back().paint == 3);
+      pump(5000); CHECK(W[inVeh].parts[Gear[0].slot] == Gear[0].o[2].part); TestKey(VK_RIGHT); pump(5000); CHECK(!W[inVeh].parts.count(Gear[0].slot)); TestKey(VK_LEFT); pump(5000); CHECK(W[inVeh].parts[Gear[0].slot] == Gear[0].o[2].part);
+      TestKey(VK_BACK); CHECK(TestPage() == "My vehicle" && TestRow().rfind("Equipment|", 0) == 0); }
     DeleteFileW(iniFile().c_str());
     printf("%d checks passed, %d failed\n", passes, fails); return fails != 0;
 }

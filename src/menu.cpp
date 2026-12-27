@@ -7,7 +7,7 @@
 #include <mutex>
 
 // ======== part 1: pages ========
-enum Page { CARS, FAVS, RECENT, NOW, OPTS, MENU, DEPT, BYVEH, VEH };  // the first six are on the left
+enum Page { CARS, FAVS, RECENT, NOW, OPTS, MENU, DEPT, BYVEH, VEH, EQUIP };  // the first six are on the left
 enum Kind { HEAD, TEXT, SWITCH, SLIDER, CYCLE, OPEN, ACT, LOOK };
 struct Nav { Page p; int a; int sel; float scroll; };
 struct Item {
@@ -129,6 +129,7 @@ static void build() {
         add("The one you are in", HEAD);
         act("Repair", A_REPAIR, "Fixes all damage."); act("Wash", A_WASH, "Takes all the dirt off."); act("Put back on its wheels", A_FLIP, "Turns it upright where it is."); act("Fill the tank", A_FUEL, "Fuel to the top.");
         { act("Emergency lights", A_LIGHTS, "Lights on or off. Only on vehicles that have them.", s.lights ? "On" : "Off"); act("Siren sound", A_SOUND, "With the emergency lights on: sound, or lights only.", s.sound ? "On" : "Off"); }
+        { int n = 0; for (int c : s.gearCan) n += c != 0; auto& r = add("Equipment", OPEN, "Plate readers, antennas, searchlight, dash camera and gun rack, where the vehicle has a place for them."); r.v = !s.seated ? "" : n ? std::to_string(n) + (n == 1 ? " kind" : " kinds") : "None for this one"; r.en = [] { go(EQUIP, 0); }; }
         act("Engine", A_ENGINE, "Turns the engine off, and on again.", "On or off"); act("Invincible", A_GOD, "No damage, no dents, tyres that cannot burst.", s.god ? "On" : "Off");
         act("Mark it as yours", A_OWN, "Not stolen any more: the police do not look for it."); act("Unlock it", A_UNLOCK, "Doors open and no key needed."); act("Remove its tracker", A_TRACKER, "Takes the tracker off, when it has one.");
         act("Delete it", A_DELETE_MINE, "You get out and it goes.");
@@ -136,6 +137,17 @@ static void build() {
         act("Get in the last one", A_IN_LAST, "Puts you in its driver seat."); act("Bring the last one here", A_BRING_LAST, "Moves it to a clear spot next to you.");
         act("Delete the last one", A_DELETE_LAST, "Removes the one spawned last."); { const std::string c = std::to_string(s.spawned) + " around"; act("Delete them all", A_DELETE_ALL, "Removes every vehicle this menu made, except the one you are in.", c.c_str()); }
         add("Close to you", HEAD); act("Get in the nearest vehicle", A_IN_NEAREST, "Any vehicle within 30 m with a free driver seat.");
+        break; }
+    case EQUIP: {
+        const Status s = GetStatus(); title = "Equipment"; crumb = "My vehicle  /  " + (s.seated ? s.vehicle : std::string("you are not in a vehicle"));
+        for (int g = 0; g < GEARS; g++) {
+            if (!s.seated || !s.gearCan[g]) continue;
+            std::vector<int> can = {0}; for (int k = 0; k < 3; k++) if (s.gearCan[g] >> k & 1) can.push_back(k + 1);
+            int at = 0; for (int i = 0; i < int(can.size()); i++) if (can[i] == s.gear[g]) at = i;
+            auto& r = add(Gear[g].name, CYCLE, "Left and Right change it. It takes a second or two to appear."); r.v = can[at] ? Gear[g].o[can[at] - 1].name : "None";
+            r.ch = [g, can, at](int d) { Request(A_GEAR, g, can[(at + d + int(can.size())) % can.size()]); }; r.en = [c = r.ch] { c(1); };
+        }
+        if (R.empty()) add(s.seated ? "This vehicle has no places for police equipment." : "Get in a vehicle first.", TEXT);
         break; }
     case OPTS:
         title = "Spawning"; crumb = "How new vehicles come in";

@@ -23,6 +23,10 @@ struct Fit { u32 slot, part; int single; };          // part 0: the slot is empt
 struct Base { int first, count; u32 body, other; };  // body, other: the two versions of the body, for a finished build whose vehicle has two
 struct PaintDef { u32 part, rgb; };
 struct LayerDef { u32 paint, slot, part; };
+struct GearDef { const char* name; u32 slot; struct { const char* name; u32 part; } o[3]; };  // equipment to choose in "My vehicle"
+struct GearFit { u32 body; int gear, choice; };       // a body that has a place for that choice
+constexpr int GEARS = 5;
+extern const GearDef* const Gear;
 struct Look { int dept, veh; const char* label; u32 build; int base, first, count, paint, paints; u32 livery; };
 extern const DeptDef* const Depts; extern const int DeptCount;
 extern const VehDef* const Vehs; extern const int VehCount;
@@ -51,9 +55,10 @@ void Log(const char* f, ...);
 
 // ---- what the menu asks the game side to do ----
 enum Ask { A_SPAWN, A_DELETE_MINE, A_DELETE_LAST, A_DELETE_ALL, A_REPAIR, A_WASH, A_FLIP, A_FUEL, A_ENGINE, A_LIGHTS, A_SOUND,
-           A_GOD, A_OWN, A_UNLOCK, A_TRACKER, A_IN_LAST, A_BRING_LAST, A_IN_NEAREST };
+           A_GOD, A_OWN, A_UNLOCK, A_TRACKER, A_IN_LAST, A_BRING_LAST, A_IN_NEAREST, A_GEAR };
 void Request(Ask what, int look = 0, int paint = -1);
-struct Status { bool ready = false, dead = false, seated = false, busy = false, lights = false, sound = false, god = false; int spawned = 0; std::string vehicle; };
+struct Status { bool ready = false, dead = false, seated = false, busy = false, lights = false, sound = false, god = false; int spawned = 0; std::string vehicle;
+                int gear[GEARS] = {}, gearCan[GEARS] = {}; };  // what is on it (0: nothing, 1 to 3: that choice); the choices it has a place for, as bits
 Status GetStatus();
 void Say(const std::string& text);                    // one line at the foot of the menu, and in the log
 

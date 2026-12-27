@@ -11,9 +11,10 @@
 #include <shvi/shvi.hpp>
 
 #include "data.inc"
+#include "gear.inc"
 const DeptDef* const Depts = kDepts; const int DeptCount = int(sizeof kDepts / sizeof *kDepts);
 const VehDef* const Vehs = kVehs; const int VehCount = int(sizeof kVehs / sizeof *kVehs);
-const Fit* const Fits = kFits; const Base* const Bases = kBases; const PaintDef* const Paints = kPaints;
+const GearDef* const Gear = kGear; const Fit* const Fits = kFits; const Base* const Bases = kBases; const PaintDef* const Paints = kPaints;
 const Look* const Looks = kLooks; const int LookCount = int(sizeof kLooks / sizeof *kLooks);
 
 u32 LookId(int i) {
@@ -587,6 +588,59 @@ void stepDark() {
     if (PartsOk()) PartsApply({dark.v.lo, dark.v.hi}, &dark.prog, 1, nullptr, 0, &unknown); else N("_0xBAF45734DD937C4E", {E2(dark.v), dark.prog});
     dark.step++;
 }
+// ======== equipment (plate readers, antennas ...) ========
+// The body carries the mounts and shows the right one when the part goes on. Two choices of one kind share models, and a part
+// put on while its models are still loaded for the old one can stay invisible (seen with the rear bumpers), so the old one
+// goes first and the new one follows a moment later. Only one kind at a time.
+struct GearJob { Ref v{}; int gear = -1, want = 0, step = 0; u64 at = 0; } gearJob;
+int gearWant[GEARS] = {-1, -1, -1, -1, -1}; Ref gearFor{};  // chosen in the menu, not begun yet
+int gearNow[GEARS] = {}, gearCan[GEARS] = {}; Ref gearSeen{}; u64 gearAt = 0;
+int gearOn(Ref v, int g, const std::vector<std::pair<u32, u32>>& on) {
+    for (auto& o : on) if (o.first == Gear[g].slot) for (int k = 0; k < 3; k++) if (Gear[g].o[k].part && Gear[g].o[k].part == o.second) return k + 1;
+    for (int k = 0; k < 3; k++) if (Gear[g].o[k].part && PartsHas({v.lo, v.hi}, Gear[g].o[k].part)) return k + 1;  // some kinds are not told by that call
+    return 0;
+}
+void lookGear(Ref v) {
+    std::vector<std::pair<u32, u32>> on; const int n = readParts(v, &on); u32 body = 0;
+    for (auto& o : on) if (o.first == BODY) body = o.second;
+    if (!body && n > 0) for (auto& f : kGearFits) if (PartsHas({v.lo, v.hi}, f.body)) { body = f.body; break; }
+    for (int g = 0; g < GEARS; g++) { gearCan[g] = 0; for (auto& f : kGearFits) if (f.body == body && f.gear == g) gearCan[g] |= 1 << f.choice; gearNow[g] = gearCan[g] ? gearOn(v, g, on) : 0; }
+    gearSeen = v; gearAt = now;
+}
+bool gearWaiting() { for (int w : gearWant) if (w >= 0) return true; return false; }
+const char* gearName(int g, int k) { return k ? Gear[g].o[k - 1].name : "None"; }
+void swapPart(Ref v, u32 off, u32 on) {
+    int unknown = 0;
+    if (PartsOk()) PartsApply({v.lo, v.hi}, &off, off ? 1 : 0, &on, on ? 1 : 0, &unknown);
+    else { if (off) N("_0xBAF45734DD937C4E", {E2(v), off}); if (on) N("_0xF8D9720AB9633C40", {E2(v), on}); }
+}
+void stepGear() {
+    GearJob& j = gearJob;
+    if (j.gear < 0) {
+        int g = 0; while (g < GEARS && gearWant[g] < 0) g++;
+        if (g == GEARS || job.st != IDLE || now - lastMade < 2500 || valid(dark.v)) return;  // never while a new vehicle is still getting its parts
+        const int want = gearWant[g]; gearWant[g] = -1;
+        if (!exists(gearFor) || !me.in || !same(me.veh, gearFor)) { for (int& w : gearWant) w = -1; return; }
+        lookGear(gearFor);
+        if (gearNow[g] == want || (want && !(gearCan[g] >> (want - 1) & 1))) return;
+        j = {gearFor, g, want, want ? 1 : 2, now + (want ? 900 : 1300)};
+        if (gearNow[g]) swapPart(j.v, Gear[g].o[gearNow[g] - 1].part, 0);
+        else {  // another part may sit there that is not one of ours
+            const u32 other = partIn(j.v, Gear[g].slot); if (other) swapPart(j.v, other, 0); else j.at = now;
+        }
+        return;
+    }
+    if (now < j.at) return;
+    if (!exists(j.v)) { j = GearJob{}; return; }
+    for (auto& d : dropping) if (same(d.v, j.v)) { j = GearJob{}; return; }
+    if (j.step == 1) { swapPart(j.v, 0, Gear[j.gear].o[j.want - 1].part); j.step = 2; j.at = now + 1300; return; }
+    lookGear(j.v);
+    const bool ok = gearNow[j.gear] == j.want;
+    Log("equipment: %s, wanted %s, on it now %s", Gear[j.gear].name, gearName(j.gear, j.want), gearName(j.gear, gearNow[j.gear]));
+    Say(ok ? std::string(Gear[j.gear].name) + ": " + gearName(j.gear, j.want) + "." : std::string("The game did not take it: ") + Gear[j.gear].name + ", " + gearName(j.gear, j.want) + ".");
+    j = GearJob{};
+}
+
 // The colour a body really has, next to the one its paint stands for. A body that came out far darker is painted once more,
 // this time as a plain colour (ScriptHook VI does that).
 struct Tint { Ref v{}; u64 at = 0; int step = 0; } tint;
@@ -740,6 +794,10 @@ void run(const Req& r) {
     case A_OWN: if (need()) { own(me.veh); if (Made* m = madeOf(me.veh)) m->mine = true; Say("Marked as yours."); } break;
     case A_UNLOCK: if (need()) { unlock(me.veh); Say("Unlocked, no key needed."); } break;
     case A_TRACKER: if (need()) { const Out o = N("VI_VEHICLE_REMOVE_TRACKERS", {E2(me.veh)}); Say(!o.ok || o.i() < 0 ? "The tracker could not be removed." : o.i() ? "Tracker removed." : "It has no tracker."); } break;
+    case A_GEAR: if (need()) {  // look: which kind, paint: 0 nothing, 1 to 3 that choice
+        if (r.look < 0 || r.look >= GEARS || r.paint < 0 || r.paint > 3) break;
+        if (!same(gearFor, me.veh)) for (int& w : gearWant) w = -1;
+        gearFor = me.veh; gearWant[r.look] = r.paint; } break;
     case A_IN_LAST: { const Ref v = last(); if (!valid(v) || (me.in && same(v, me.veh))) break;
         if (Vehs[Looks[made.back().look].veh].kind == K_TRAILER || !N("IS_VEHICLE_SEAT_FREE", {E2(v), u64(u32(-1))}).yes()) { Say("Its driver seat is not free."); break; }
         if (job.st != IDLE) { Say("Wait until the new vehicle is ready."); break; }
@@ -770,7 +828,7 @@ void tick(void*) {
     static u64 lastLook = 0, lastOwn = 0;
     std::vector<Req> todo;
     { std::lock_guard<std::mutex> l(lock_); todo.swap(asks); }
-    const bool work = !todo.empty() || job.st != IDLE || !dropping.empty() || !queue.empty() || leaveAt || valid(hop.to) || !nokey.empty() || valid(dark.v) || valid(tint.v);
+    const bool work = !todo.empty() || job.st != IDLE || !dropping.empty() || !queue.empty() || leaveAt || valid(hop.to) || !nokey.empty() || valid(dark.v) || valid(tint.v) || gearJob.gear >= 0 || gearWaiting();
     if (!work && now - lastLook < (UiOpen() ? 200u : 1000u)) return;
     lastLook = now;
     me = Me{};
@@ -799,7 +857,7 @@ void tick(void*) {
         }
         stepHop(); stepDrop();
         if (job.st == IDLE && !queue.empty() && !leaveAt && !valid(hop.to) && now - lastMade > 1500) { const Want w = queue.front(); queue.erase(queue.begin()); startJob(w); }
-        stepJob(); stepDark(); stepTint();
+        stepJob(); stepDark(); stepTint(); stepGear();
         for (size_t i = 0; i < nokey.size();) {
             NoKey& k = nokey[i];
             if (now < k.at) { i++; continue; }
@@ -814,6 +872,12 @@ void tick(void*) {
         tidy();
         if (me.in) {
             s.lights = lightsOn(me.veh); s.sound = N("IS_VEHICLE_SIREN_AUDIO_ON", {E2(me.veh)}).yes(); s.god = isGod(me.veh);
+            if (gearJob.gear < 0 && (!same(gearSeen, me.veh) || now - gearAt > 1000)) lookGear(me.veh);
+            for (int g = 0; g < GEARS; g++) {
+                s.gearCan[g] = same(gearSeen, me.veh) ? gearCan[g] : 0; s.gear[g] = gearNow[g];
+                if (gearJob.gear == g && same(gearJob.v, me.veh)) s.gear[g] = gearJob.want;
+                if (gearWant[g] >= 0 && same(gearFor, me.veh)) s.gear[g] = gearWant[g];
+            }
             const u64 m = modelOf(me.veh);
             if (Made* q = madeOf(me.veh)) s.vehicle = nameOf(q->look);
             else { s.vehicle = "A vehicle from the street"; for (int i = 0; i < VehCount; i++) if (Vehs[i].model == m) s.vehicle = Vehs[i].name; }
@@ -856,7 +920,7 @@ DWORD WINAPI start(void*) {
         const shvi_api* a = get ? get(1) : nullptr;
         if (a && SHVI_API_HAS(a, native_exists) && a->native_exists && a->game_build && a->game_build() && a->native_exists(shvi::sdk::EngineHash("PLAYER_PED_ID"))) {
             const int rc = load(a);
-            Log("zVipeer's Emergency Menu 1.0.4, build of " __DATE__ " " __TIME__ ": %d setups of %d departments, %d vehicles; start code %d", LookCount, DeptCount, VehCount, rc);
+            Log("zVipeer's Emergency Menu 1.1, build of " __DATE__ " " __TIME__ ": %d setups of %d departments, %d vehicles; start code %d", LookCount, DeptCount, VehCount, rc);
             if (rc != SHVI_OK) return 1;
             if (HANDLE t = CreateThread(nullptr, 0, findParts, nullptr, 0, nullptr)) CloseHandle(t);
             HideKeys(); UiThread();

@@ -18,6 +18,14 @@
 
 ![The menu](images/department.png)
 
+### Police equipment, new in 1.1
+
+![Changing the plate readers, antennas and searchlight of a Vice City Police Buffalo](images/equipment.gif)
+
+[Full equipment video](https://github.com/dsvipeer/zVipeers-Emergency-Menu-GTA6/releases/download/v1.1/equipment.mp4) (half a minute, no sound)
+
+![Plate readers on the roof and at the rear](images/equipment.jpg)
+
 </div>
 
 ## What it does
@@ -31,6 +39,7 @@
 - **Where:** in front, beside, behind or on the nearest road, with extra distance and direction. Boats go to water, helicopters can start in the air
 - **How:** get in, keep your speed, engine, emergency lights, siren sound, clean, full tank, yours, no key needed, invincible, tyres that cannot burst
 - **My vehicle:** repair, wash, put upright, fill up, lights, siren sound, engine, invincible, unlock, remove the tracker, bring the last one, delete one or all
+- **Equipment:** in My vehicle, choose plate readers, antennas, searchlight, dash camera and the gun rack in the trunk. See [the list](#equipment) for the vehicles
 - **Emergency lights:** police vehicles flash with their light bar or hidden lights. Vehicles the game gives no such lights flash their head and tail lights; most helicopters, the police bicycle, the jet ski and the box trailer have nothing that can flash.
 
 ## You need
@@ -124,6 +133,25 @@ No Pause key on your keyboard? Close the game, open `EmergencyMenu.ini` next to 
 | Private security | Bravo Security | 1 | 1 |
 
 A few setups carry lettering that is in the game files but that the game never shows. They are marked "unused by the game".
+
+## Equipment
+
+Get in the vehicle, then **My vehicle > Equipment**. Left and Right change it, and the part appears after a second or two. The menu shows only what the vehicle has a place for. Police cars from the street work too.
+
+| Vehicle | Plate readers | Antennas | Searchlight | Dash camera | Gun rack in the trunk |
+|---|---|---|---|---|---|
+| Vapid Lowline | Roof, rear or both | Two, four or six | Yes | Yes | One gun or two |
+| Vapid Montagne | Roof, rear or both | Two, four or six | Yes | Yes | One gun or two |
+| Declasse Granger | Roof, rear or both | Two, four or six | Yes | Yes | One gun or two |
+| Dundreary Landstalker XL | Roof, rear or both | Two, four or six | Yes | Yes | One gun or two |
+| Bravado Buffalo '19 | Roof, rear or both | Two, four or six | Yes | Yes | One gun or two |
+| Vapid Stanier | Roof, rear or both | Two | Yes | Yes | One gun or two |
+| Bravado Gauntlet Hellfire | Roof, rear or both | Two | Yes | Yes | One gun or two |
+| Bravado Buffalo | | Two | Yes | | |
+| Bravado Bison 1800 | | | Yes | Yes | |
+| Bravado Bison 900 | | | | Yes | |
+
+The other vehicles have no places for this equipment in the game. An unmarked Stanier with the civilian body takes only antennas and the gun rack.
 
 ## Problems
 
